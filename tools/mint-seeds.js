@@ -24,6 +24,14 @@ var TTL_HOURS = Math.max(1, parseFloat(arg("ttl-hours", "12")) || 12);
 var POOL_FILE = path.resolve(arg("pool", path.join(__dirname, "..", "dist", "seeds", "seeds.json")));
 var OUT_FILE = path.resolve(arg("out", POOL_FILE));
 
+/* Presupuesto total del lote. El job de GitHub Actions tiene un límite duro
+   (20 min) y con 45 semillas x 35 s de timeout el runner moría antes de
+   publicar, tirando a la basura todo lo acuñado. Con presupuesto propio el
+   script cierra a tiempo y escribe el pool parcial. */
+var BUDGET_MS = Math.max(60000, parseInt(arg("budget-ms", "720000"), 10) || 720000);
+var STARTED_AT = Date.now();
+var batchClosed = false;
+
 /* magis.js guarda su pool en /tmp; en un proceso nuevo queremos empezar limpio
    para no confundir semillas viejas con la activación real que vamos a probar. */
 ["/tmp/xuper-seeds.json", "/tmp/xuper-seeds-dead.json"].forEach(function (f) {
@@ -362,16 +370,22 @@ function writePool(seeds) {
 }
 
 log("servicio: " + SVC_DIR);
-log("acuñando " + COUNT + " semillas (vida declarada " + TTL_HOURS + " h)");
+log("acuñando " + COUNT + " semillas (vida declarada " + TTL_HOURS + " h, presupuesto " + Math.round(BUDGET_MS / 60000) + " min)");
 
 var fresh = [];
 var i = 0;
 
 function next() {
+  if (batchClosed) return;
   if (i >= COUNT) return done();
+  if (Date.now() - STARTED_AT > BUDGET_MS) {
+    log("presupuesto de " + Math.round(BUDGET_MS / 60000) + " min agotado; publicando lo acuñado (" + fresh.length + ")");
+    return done();
+  }
   i++;
   var t0 = Date.now();
   mintOne(function (err, seed) {
+    if (batchClosed) return;
     if (err) {
       log("intento " + i + "/" + COUNT + " FALLÓ: " + (err.message || err));
       if (backupProxies && backupProxies.length > 0) {
@@ -398,6 +412,8 @@ function next() {
 var SOFT_FAIL = process.argv.indexOf("--soft-fail") !== -1;
 
 function done(aborted) {
+  if (batchClosed) return;
+  batchClosed = true;
   if (!fresh.length) {
     log(aborted ? "ABORTADO: esta IP está bloqueada por el portal; no se acuñó ninguna semilla." : "sin semillas nuevas; el pool queda como estaba.");
     /* Si se pasa --soft-fail (usado en CI / GitHub Actions), un bloqueo de IP
@@ -410,6 +426,19 @@ function done(aborted) {
   log("nuevas: " + fresh.length + " / pool final: " + seeds.length);
   process.exitCode = 0;
 }
+
+/* Si el runner corta el proceso (timeout del step, cancelación del job),
+   publicamos igual lo que se haya acuñado antes de morir. writePool es
+   síncrono, así que alcanza a terminar. */
+["SIGTERM", "SIGINT"].forEach(function (sig) {
+  process.on(sig, function () {
+    log("señal " + sig + " recibida; publicando pool parcial");
+    try {
+      done();
+    } catch (e) {}
+    process.exit(process.exitCode || 0);
+  });
+});
 
 ensureWorkingRoute(function (err) {
   if (err) {
