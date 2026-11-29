@@ -140,18 +140,25 @@ jobs:
               core.info('ya hay un acuñado en curso; no se dispara otro');
             }
 
-            if (live <= criticalBelow || dispatched) {
-              await upsert(LOW_TITLE, [
-                `Semillas vivas: **${live}** de ${total} (vencidas: ${expired}).`,
-                `Pool publicado hace **${poolAge} min**.`,
-                '',
-                dispatched
-                  ? 'Se disparó el workflow `seeds` para reponer el pool.'
-                  : 'Ya hay un acuñado en curso.',
-                '',
-                'Si el aviso se repite, la causa más probable es el bloqueo regional',
-                'del portal: el runner no logra una IP que el portal acepte.',
-                '',
-                `_Actualizado: ${new Date().toISOString()}_`,
-              ].join('\n'));
-            }
+            /* Cualquier nivel por debajo del umbral mantiene el issue abierto y
+               con números frescos, aunque no sea crítico ni se haya disparado
+               un acuñado ahora mismo. */
+            await upsert(LOW_TITLE, [
+              `Semillas vivas: **${live}** de ${total} (vencidas: ${expired}).`,
+              `Pool publicado hace **${poolAge} min**.`,
+              '',
+              dispatched
+                ? 'Se disparó el workflow `seeds` para reponer el pool.'
+                : active
+                  ? 'Ya hay un acuñado en curso.'
+                  : 'No se pudo disparar el acuñado.',
+              '',
+              live <= criticalBelow
+                ? 'Nivel crítico: si esto sigue así, la app se queda sin semillas en los países bloqueados.'
+                : 'Nivel bajo: todavía hay semillas, pero el margen se está agotando.',
+              '',
+              'Si el aviso se repite, la causa más probable es el bloqueo regional',
+              'del portal: el runner no logra una IP que el portal acepte.',
+              '',
+              `_Actualizado: ${new Date().toISOString()}_`,
+            ].join('\n'));
