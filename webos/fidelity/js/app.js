@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.86";
+  var APP_VERSION = "3.1.87";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -5768,15 +5768,8 @@
         bufSec = Math.max(0, end - cur);
       }
 
-      var dropped = 0;
-      if (xe) {
-        if (typeof xe.webkitDroppedFrameCount === "number") {
-          dropped = xe.webkitDroppedFrameCount;
-        } else if (xe.getVideoPlaybackQuality) {
-          var q = xe.getVideoPlaybackQuality();
-          dropped = (q && q.droppedVideoFrames) || 0;
-        }
-      }
+      var dropped = xDroppedFrames();
+      if (dropped < 0) dropped = 0;
 
       var res = (xe && xe.videoWidth && xe.videoHeight)
         ? (xe.videoWidth + "x" + xe.videoHeight)
@@ -11281,8 +11274,8 @@
         Qr(t, function (t) {
           if (t) {
             if (-1 !== t.indexOf(":8787/s/")) {
-              var a = t + "?start=" + Math.floor(e);
-              (Xi && (a += "&a=" + Xi), Gr(a));
+              var a = xRelayUrl(t, e, Xi ? "a=" + Xi : "");
+              Gr(a);
             } else if ((Gr(t), e > 0))
               try {
                 xe.currentTime = e;
@@ -12235,12 +12228,43 @@
        toda la sesión y el segundo intento se quedaba en "Conectando"). */
     xrKey = "",
     smoothFallbackKey = "";
+  /* URL del relay Modo Fluido (/s/<token>.mp4) con sus parámetros:
+     - start=<s>: reanudar en una posición (el relay hace -ss).
+     - aac=1: transcodifica el audio con aresample=async=1 (corrige la deriva
+       de PTS que deja la imagen a tirones con el audio sano).
+     - extra: pares adicionales ya serializados (p. ej. "a=2").
+     Devuelve la URL tal cual si no es del relay. */
+  function xRelayUrl(base, startAt, extra) {
+    if (!/127\.0\.0\.1:8787\/s\//.test(String(base || ""))) return base;
+    var params = [];
+    if (startAt > 0) params.push("start=" + Math.floor(startAt));
+    if (vodAacForced) params.push("aac=1");
+    if (extra) params.push(extra);
+    if (!params.length) return base;
+    return base + (base.indexOf("?") >= 0 ? "&" : "?") + params.join("&");
+  }
   function _r() {
     xWebosVersion();
     /* Modo Fluido usa siempre fMP4 (igual que XuperMH): el pipeline nativo de
        webOS 1/2/3 no demuxa de forma fiable el MPEG-TS crudo y dejaba la
        pantalla en negro. El Modo Normal no pasa por aquí. */
     return "mp4";
+  }
+  /* Cuadros descartados por el decodificador. En webOS 3.x y anteriores el
+     contador vive en webkitDroppedFrameCount; de webOS 4 en adelante lo
+     expone getVideoPlaybackQuality(). Devuelve -1 si la TV no lo informa. */
+  function xDroppedFrames() {
+    if (!xe) return -1;
+    try {
+      if ("number" === typeof xe.webkitDroppedFrameCount)
+        return xe.webkitDroppedFrameCount;
+      if (xe.getVideoPlaybackQuality) {
+        var q = xe.getVideoPlaybackQuality();
+        if (q && "number" === typeof q.droppedVideoFrames)
+          return q.droppedVideoFrames;
+      }
+    } catch (e) { }
+    return -1;
   }
   function kr(e) {
     return (
@@ -12676,9 +12700,11 @@
           );
         /* Antes de saltar a Modo Fluido, prueba otra copia compatible en el
            reproductor nativo. Así muchas películas se ven en Normal sin que
-           el espectador tenga que activar nada. */
+           el espectador tenga que activar nada.
+           El código 2 (MEDIA_ERR_NETWORK) entra aquí igual que 3/4/6: es un
+           fallo de red transitorio y antes terminaba en "código 2" fatal. */
         if (
-          (3 === t || 4 === t || 6 === t) &&
+          (2 === t || 3 === t || 4 === t || 6 === t) &&
           "vod" === X.playerMode &&
           "normal" === X.streamMode &&
           X.playerItem &&
@@ -12687,7 +12713,7 @@
         )
           return;
         if (
-          (4 === t || 6 === t) &&
+          (2 === t || 4 === t || 6 === t) &&
           "vod" === X.playerMode &&
           "normal" === X.streamMode &&
           X.playerItem
@@ -12708,7 +12734,7 @@
             );
         }
         if (
-          (3 === t || 4 === t || 6 === t) &&
+          (2 === t || 3 === t || 4 === t || 6 === t) &&
           "vod" === X.playerMode &&
           X.playerItem &&
           xNextCopy()
@@ -12903,6 +12929,70 @@
                       return;
                     }
                   }
+                  /* Vigilante de tirones en VOD: automatiza el "Fluido →
+                     Normal → Fluido" que los usuarios hacían a mano. Si el
+                     decodificador descarta cuadros de forma sostenida (imagen
+                     a tirones con audio sano), se reabre el stream en la
+                     posición actual, que es lo que renueva la conexión.
+                     Máximo 2 rescates por título con 60 s de enfriamiento. */
+                  if (
+                    "player" === X.screen &&
+                    "vod" === X.playerMode &&
+                    xe &&
+                    !xe.paused &&
+                    !X.streamError
+                  ) {
+                    var stKey =
+                      (Ln(X.playerItem) || Sn(X.playerItem) || "") +
+                      "|" +
+                      String((X.playerEpisode && X.playerEpisode.id) || "");
+                    if (stKey !== vodStutterKey) {
+                      vodStutterKey = stKey;
+                      vodStutterDropped = -1;
+                      vodStutterAt = 0;
+                      vodStutterFixes = 0;
+                      vodStutterCooldown = 0;
+                      vodAacForced = !1;
+                    }
+                    var stDropped = xDroppedFrames(),
+                      stNow = Date.now();
+                    if (stDropped >= 0) {
+                      if (vodStutterDropped < 0 || stDropped < vodStutterDropped) {
+                        /* Primer muestreo del título o contador reiniciado al
+                           montar una fuente nueva. */
+                        vodStutterDropped = stDropped;
+                        vodStutterAt = stNow;
+                      } else if (stNow - vodStutterAt >= 8e3) {
+                        var stDelta = stDropped - vodStutterDropped;
+                        vodStutterDropped = stDropped;
+                        vodStutterAt = stNow;
+                        if (
+                          stDelta >= 45 &&
+                          (xe.currentTime || 0) > 20 &&
+                          stNow > vodStutterCooldown &&
+                          vodStutterFixes < 2
+                        ) {
+                          vodStutterFixes++;
+                          vodStutterCooldown = stNow + 6e4;
+                          /* El primer rescate renueva la conexión (barato). Si
+                             los tirones vuelven, el segundo además pide audio
+                             transcodificado en el relay, que es lo que corrige
+                             la deriva de PTS en películas largas. */
+                          if (vodStutterFixes >= 2 && "smooth" === X.streamMode)
+                            vodAacForced = !0;
+                          console.warn(
+                            "[xuper-vod] tirones: " +
+                              stDelta +
+                              " cuadros descartados en 8 s; reabriendo en la posición actual" +
+                              (vodAacForced ? " (audio recodificado)" : "")
+                          );
+                          jr("Recuperando fluidez…");
+                          sr();
+                          return;
+                        }
+                      }
+                    }
+                  }
                 }
               }, 500)));
         }),
@@ -13028,7 +13118,7 @@
       var panelUhd = xUhdPanel();
       var curQuality = (X.playback && X.playback.quality) || "auto";
       var ver = xWebosVersion();
-      var legacyModel = /^\d{2}(UB|UF|UG)/i.test(String(panelInfo().modelName || ""));
+      var legacyModel = /^\d{2}(UB|UF|UG|LF)/i.test(String(panelInfo().modelName || ""));
       /* En televisores webOS 1.x y 2.x (2014-2015, ej. LG UF7700 / UB8500), el SoC
          temprano (MStar LM15U) solo decodifica HEVC 8-bit y no soporta flujos 4K pesados ni
          HEVC 10-bit sin descartar cuadros (tirones). En calidad "auto", se limita a 1080p
@@ -13120,10 +13210,15 @@
         } catch (e) { }
         var o = n.proxyPath || n.url || "",
           s = Math.floor(Number(X.resumePosition) || 0);
-        if (s > 3 && /127\.0\.0\.1:8787\/s\//.test(o)) {
-          o += (o.indexOf("?") >= 0 ? "&" : "?") + "start=" + s;
-          jr("Reanudando desde " + ai(s) + "…");
-          X.resumePosition = 0;
+        if (/127\.0\.0\.1:8787\/s\//.test(o)) {
+          /* Si el vigilante de tirones pidió audio transcodificado, la URL
+             lleva aac=1 desde el primer arranque de esa reapertura. */
+          var startAt = s > 3 ? s : 0;
+          o = xRelayUrl(o, startAt);
+          if (s > 3) {
+            jr("Reanudando desde " + ai(s) + "…");
+            X.resumePosition = 0;
+          }
         }
         t(o);
       };
@@ -13267,7 +13362,19 @@
     liveDecodeRetries = 0,
     liveDecodeCooldown = 0,
     liveLogBuf = [],
-    liveLogTimer = null;
+    liveLogTimer = null,
+    /* Vigilante de tirones en VOD (equivalente al "Fluido → Normal → Fluido"
+       manual): clave del título, última muestra de cuadros descartados, marca
+       de tiempo de esa muestra, rescates hechos y fin del enfriamiento. */
+    vodStutterKey = "",
+    vodStutterDropped = -1,
+    vodStutterAt = 0,
+    vodStutterFixes = 0,
+    vodStutterCooldown = 0,
+    /* Pide al relay que transcodifique el audio (aresample=async=1) cuando el
+       primer rescate no bastó: es el único camino que corrige la deriva de
+       PTS en películas largas. Se limpia al cambiar de título. */
+    vodAacForced = !1;
   /* Registro de eventos de TV en vivo: se envía al servicio (método liveLog)
      para que el diagnóstico diga si el corte fue de red o del reproductor. */
   function logLive(ev) {
