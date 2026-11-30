@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.87";
+  var APP_VERSION = "3.1.88";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -8921,6 +8921,7 @@
             ? ((X.playback.streamMode =
               1 === this._index ? "smooth" : "normal"),
               (Cn = {}),
+              xSaveStreamModes(),
               X.playerItem && xn(X.playerItem))
             : "quality" === this._group
               ? (X.playback.quality = 1 === this._index ? "1080" : 2 === this._index ? "720" : "auto")
@@ -9952,8 +9953,52 @@
       ? X.detail || null
       : X.playerItem || X.detail || null;
   }
-  var Cn = {},
-    wn = "";
+  /* Elección de modo por título (Fluido/Normal). Antes vivía solo en memoria:
+     al reiniciar la app se perdía y volvía la política global (Fluido forzado
+     en TVs legacy), que es lo que hacía que "siempre se active Modo Fluido".
+     Ahora se guarda en localStorage para que respete lo que eligió el
+     espectador en cada serie o película. */
+  var STREAM_MODES_KEY = "xuper_stream_modes_v1",
+    Cn = (function () {
+      try {
+        var raw = localStorage.getItem("xuper_stream_modes_v1");
+        var obj = raw ? JSON.parse(raw) : {};
+        return obj && "object" == typeof obj ? obj : {};
+      } catch (e) {
+        return {};
+      }
+    })();
+  function xSaveStreamModes() {
+    try {
+      var keys = Object.keys(Cn);
+      /* Poda para no crecer sin límite: si supera 500 títulos, conserva los
+         últimos 250 (los más recientes del catálogo en uso). */
+      if (keys.length > 500) {
+        var keep = {};
+        for (var i = keys.length - 250; i < keys.length; i++)
+          keep[keys[i]] = Cn[keys[i]];
+        Cn = keep;
+      }
+      localStorage.setItem(STREAM_MODES_KEY, JSON.stringify(Cn));
+    } catch (e) { }
+  }
+  /* Aplica un modo a un título, lo recuerda y rearma los rescates automáticos. */
+  function setTitleMode(item, smooth) {
+    X.streamMode = smooth ? "smooth" : "normal";
+    xRememberTitleMode(item, smooth);
+    smoothFallbackKey = "";
+    xrKey = "";
+    xr = !1;
+  }
+  /* Sólo recuerda el modo de un título (para rescates automáticos que no deben
+     tocar los guardas anti-bucle). */
+  function xRememberTitleMode(item, smooth) {
+    var key = Sn(item);
+    if (!key) return;
+    Cn[key] = !!smooth;
+    xSaveStreamModes();
+  }
+  var wn = "";
   function Sn(e) {
     if (!e) return "";
     if (x(e))
@@ -9972,11 +10017,7 @@
         "smooth" === X.playback.streamMode ? "smooth" : "normal");
   }
   function Tn(e, t) {
-    var a = Sn(e);
-    /* Un cambio de modo hecho por el espectador reabre la puerta al rescate
-       automático y al vigilante de arranque. */
-    ((smoothFallbackKey = ""), (xrKey = ""), (xr = !1),
-      (X.streamMode = t ? "smooth" : "normal"), a && (Cn[a] = !!t));
+    setTitleMode(e, t);
   }
   function _n() {
     ((wn = ""),
@@ -10755,27 +10796,43 @@
         console.warn("[vod] Bloqueado salto repetido para capítulo " + t);
         return;
       }
-      autoNextKey = t;
-      for (
-        var a = (function (e) {
-          var t = Vn(e),
-            a = t[X.playerSeasonIndex] || t[0];
-          return a
-            ? a.id === (e.seasonId || e.id) && e.episodes && e.episodes.length
-              ? e.episodes
-              : a._episodes || []
-            : [];
-        })(e),
-        i = X.playerEpisode,
+      /* Si el capítulo actual no aparece en la lista (ids que llegan como
+         número en un payload y como texto en otro), el auto-avance se quedaba
+         en silencio. Se compara como texto con guarda de undefined y se
+         avisa al espectador si de verdad no hay forma de ubicarlo. */
+      var a = (function (e) {
+        var t = Vn(e),
+          a = t[X.playerSeasonIndex] || t[0];
+        return a
+          ? a.id === (e.seasonId || e.id) && e.episodes && e.episodes.length
+            ? e.episodes
+            : a._episodes || []
+          : [];
+      })(e);
+      if (!a.length && e.episodes && e.episodes.length) a = e.episodes;
+      var i = X.playerEpisode,
         n = -1,
         r = 0;
-        r < a.length;
-        r++
-      )
-        if (i && (a[r].id === i.id || a[r].number === i.number)) {
+      for (; r < a.length; r++) {
+        var sameId =
+            a[r].id != null && i && i.id != null &&
+            String(a[r].id) === String(i.id),
+          sameNum =
+            a[r].number != null && i && i.number != null &&
+            String(a[r].number) === String(i.number);
+        if (i && (sameId || sameNum)) {
           n = r;
           break;
         }
+      }
+      if (n < 0) {
+        console.warn("[vod] capítulo actual fuera de la lista; no se puede avanzar");
+        jr("No se pudo identificar el siguiente capítulo");
+        return;
+      }
+      /* Se marca recién cuando ya hay destino confirmado: antes un intento
+         fallido bloqueaba cualquier reintento. */
+      autoNextKey = t;
       if (!(n < 0))
         if (
           (showLoadingBackdrop(e, "El siguiente capítulo se está<br>cargando..."),
@@ -10799,9 +10856,9 @@
                     (e.episodes = t),
                     (l._episodes = t),
                     $n(e, t[0]))
-                  : Gn());
+                  : (jr("No hay más capítulos"), Gn()));
             });
-          } else Gn();
+          } else (jr("No hay más capítulos"), Gn());
         }
     }
   }
@@ -12266,6 +12323,20 @@
     } catch (e) { }
     return -1;
   }
+  /* TV legacy: webOS 1.x/2.x o modelos de la familia UB/UF/UG/LF. Se usa para
+     el Modo Fluido por defecto (HEVC en MPEG-TS no demuxa bien) y para el tope
+     de 1080p. Una sola definición para que ambas reglas coincidan. */
+  function xIsLegacyTv() {
+    try {
+      var ver = xWebosVersion();
+      var legacyModel = /^\d{2}(UB|UF|UG|LF)/i.test(
+        String(panelInfo().modelName || "")
+      );
+      return (ver > 0 && ver < 3) || legacyModel;
+    } catch (e) {
+      return !1;
+    }
+  }
   function kr(e) {
     return (
       "string" == typeof e &&
@@ -12609,7 +12680,7 @@
                   ),
                     (xr = !0),
                     (X.streamMode = "normal"),
-                    K(STREAM_MODE_KEY, "normal"),
+                    xRememberTitleMode(X.playerItem, !1),
                     /* No rebotar Normal → Fluido para este título: ya se
                        comprobó que el relay no arranca aquí. */
                     (wn =
@@ -12654,6 +12725,29 @@
             }, 0)
           );
         }
+        /* Error 2 (MEDIA_ERR_NETWORK) en VOD: es transitorio. Antes de degradar
+           el motor a Modo Fluido, se reabre una vez la MISMA fuente con un
+           token nuevo (lo que el espectador hacía alternando modos a mano).
+           Sólo si eso también falla entra la cadena de copia/Fluido. */
+        if (2 === t && "vod" === X.playerMode && X.playerItem) {
+          var netKey =
+            (Ln(X.playerItem) || Sn(X.playerItem) || "") +
+            "|" +
+            String((X.playerEpisode && X.playerEpisode.id) || "");
+          if (netKey !== vodNetRetryKey) {
+            vodNetRetryKey = netKey;
+            vodNetRetries = 0;
+          }
+          if (vodNetRetries < 1) {
+            vodNetRetries++;
+            console.warn("[xuper-vod] error 2 de red; reabriendo la misma fuente");
+            jr("Reconectando vídeo…");
+            setTimeout(function () {
+              "vod" === X.playerMode && X.playerItem && sr();
+            }, 0);
+            return;
+          }
+        }
         /* Modo Fluido es la red de seguridad: si el relay no entrega un vídeo
            que la TV pueda decodificar (err 2/3/4/6 o cualquier código de error), se vuelve a Modo Normal una
            sola vez por título en lugar de terminar en "no se pudo abrir el
@@ -12674,7 +12768,7 @@
               (smoothFallbackKey = sfKey),
               (wn = Ln(sfItem) || Sn(sfItem) || wn),
               (X.streamMode = "normal"),
-              K(STREAM_MODE_KEY, "normal"),
+              xRememberTitleMode(sfItem, !1),
               Lr(),
               jr("Modo Fluido no pudo abrir el vídeo; volviendo a Modo Normal…"),
               void setTimeout(function () {
@@ -12993,6 +13087,33 @@
                       }
                     }
                   }
+                  /* Auto-avance de respaldo: en Modo Fluido el relay entrega
+                     fMP4 fragmentado sin duración real y el reproductor nativo
+                     puede no disparar "ended" (los capítulos terminaban y la
+                     lista de episodios no avanzaba). Cuando la TV desconoce la
+                     duración del flujo, se compara la posición con la duración
+                     conocida del capítulo y se avanza igual. No aplica a TV en
+                     vivo ni a flujos donde el reproductor sí conoce el final. */
+                  if (
+                    "player" === X.screen &&
+                    "vod" === X.playerMode &&
+                    !X.episodeSwitchTimer &&
+                    xe &&
+                    !xe.paused
+                  ) {
+                    var anKnown = isFinite(xe.duration) && xe.duration > 0,
+                      anDur = Hr();
+                    if (!anKnown && anDur > 60) {
+                      var anCur = br
+                        ? Cr + (xe.currentTime || 0)
+                        : xe.currentTime || 0;
+                      if (anCur >= anDur - 1.5) {
+                        console.log("[xuper-vod] fin de capítulo sin 'ended'; avanzando");
+                        Qn();
+                        return;
+                      }
+                    }
+                  }
                 }
               }, 500)));
         }),
@@ -13194,6 +13315,30 @@
           (X.playerEpisode.streamAudioInfo = n.audio || ""),
           (e.isHls = !!n.isHls),
           n.audio && (Xi = preferredAudioIndex(n.audio)));
+        /* TVs legacy: Modo Fluido se activa por defecto para evitar la pantalla
+           negra con HEVC dentro de MPEG-TS. Pero si el título no tiene una
+           elección manual del espectador y la copia resuelta es H.264 de 720p
+           o menos, el reproductor nativo la maneja bien: se usa Modo Normal y
+           no se gasta CPU en el relay. */
+        if (
+          "vod" === X.playerMode &&
+          "smooth" === X.streamMode &&
+          xIsLegacyTv() &&
+          !Object.prototype.hasOwnProperty.call(Cn, Sn(e)) &&
+          /h264|avc/i.test(String(n.codec || n.mime || "")) &&
+          !/hevc|265/i.test(String(n.codec || n.mime || ""))
+        ) {
+          var lh = n.selectedTrack && Number(n.selectedTrack.height);
+          if (lh > 0 && lh <= 720) {
+            console.log(
+              "[xuper-vod] legacy + H.264 " + lh + "p: usando Modo Normal"
+            );
+            setTitleMode(e, !1);
+            Lr();
+            jr("Usando Modo Normal para este título…");
+            return void Qr(e, t);
+          }
+        }
         var r = {
           audio: n.audio || e.streamAudioInfo,
           subtitles: e.subtitles,
@@ -13371,6 +13516,10 @@
     vodStutterAt = 0,
     vodStutterFixes = 0,
     vodStutterCooldown = 0,
+    /* Reintento de la misma fuente ante un error 2 de red antes de degradar
+       el motor a Modo Fluido. */
+    vodNetRetryKey = "",
+    vodNetRetries = 0,
     /* Pide al relay que transcodifique el audio (aresample=async=1) cuando el
        primer rescate no bastó: es el único camino que corrige la deriva de
        PTS en películas largas. Se limpia al cambiar de título. */
