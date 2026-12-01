@@ -1,10 +1,10 @@
 {
-  "version": "3.1.88",
+  "version": "3.1.90",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.88/com.webosflux.xuptertv.fidelity_3.1.88_all.ipk",
-  "sha256": "EC0019234EB4E12493B9617B90F3404C896ABD9DFCBC44E5BCEA2E75BD53EFEC",
-  "changelog": "v3.1.88: Modo Fluido deja de imponerse. La elección de modo por título ahora se guarda y sobrevive al reinicio de la app, y en TVs legacy con copia H.264 de 720p o menos se usa Modo Normal automáticamente. El error 2 de red reintenta la misma fuente antes de degradar el motor a Fluido. Nuevo auto-avance de capítulos por tiempo cuando el reproductor no dispara 'ended' (fMP4 del relay), y el auto-avance ya no se queda en silencio si no puede ubicar el capítulo actual.",
-  "releaseDate": "2026-11-30",
-  "releasedAt": "2026-11-30T18:44:13Z"
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.90/com.webosflux.xuptertv.fidelity_3.1.90_all.ipk",
+  "sha256": "F8394F37A34969604CC57D3A2F992F221FDDD17C9E64AE2176A4BDB2A4FFD2D5",
+  "changelog": "v3.1.90: El home informa cuando el catálogo está cargando o falló y permite reintentar sin reiniciar. Se unificó el foco de los botones tipo píldora y DialogManager controla el foco de los modales de episodios y categorías. En interfaces compactas (720p o modo HD) se aumenta la tipografía pequeña para mantener 16 px efectivos y se amplían los controles afectados. Se actualizaron los cache keys CSS/JS. También incluye los cambios pendientes de TV en vivo: último canal, recientes e infobar; y el badge de Modo Fluido en VOD.",
+  "releaseDate": "2026-12-01",
+  "releasedAt": "2026-12-01T23:12:16Z"
 }

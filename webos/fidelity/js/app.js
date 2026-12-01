@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.88";
+  var APP_VERSION = "3.1.90";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -619,6 +619,7 @@
         ce && (_a(), X.searchQuery && Pa());
         X.detail && Ca(X.detail);
       })(),
+      renderCatalogFeedback(),
       !0
     );
   }
@@ -857,6 +858,7 @@
   function q() {
     if (!f.refreshing) {
       ((f.refreshing = !0), (f.error = null));
+      renderCatalogFeedback();
       var e = {},
         t = 0,
         a = !1;
@@ -866,6 +868,7 @@
             (f.refreshing = !1),
             (f.lastSync = Date.now()),
             O(e),
+            renderCatalogFeedback(),
             a &&
             f.retryTimer &&
             (clearTimeout(f.retryTimer), (f.retryTimer = null)),
@@ -905,11 +908,18 @@
       !1 !== p.refresh
         ? q()
         : t.length || (v.error = "Sin snapshot del portal"));
+    renderCatalogFeedback();
   }
   function R(e, t) {
-    return L(M(), e || "bundled")
-      ? (t && (v.error = t), !0)
-      : ((v.error = t || "No hay catálogo local ni remoto"), !1);
+    var loaded = L(M(), e || "bundled");
+    if (loaded) {
+      if (t) v.error = t;
+      renderCatalogFeedback();
+      return !0;
+    }
+    v.error = t || "No hay catálogo local ni remoto";
+    renderCatalogFeedback();
+    return !1;
   }
   function V() {
     if (p.enabled)
@@ -919,6 +929,7 @@
           "xuper" !== p.mode || b()
             ? e
               ? ((v.loading = !0),
+                renderCatalogFeedback(),
                 _(
                   e,
                   function (e, t) {
@@ -936,6 +947,7 @@
                       var i = e || a || "La API no devolvió películas";
                       R("bundled-fallback", i) || (v.error = i);
                     }
+                    renderCatalogFeedback();
                   },
                   "xuper" === p.mode
                     ? { method: "POST", body: C("catalog") }
@@ -948,6 +960,44 @@
               "Falta la sesión XuperTV (userId, userToken y portalCode)");
         } else R("bundled", null);
       else N();
+    renderCatalogFeedback();
+  }
+  function renderCatalogFeedback() {
+    var box = t("catalog-feedback"),
+      title = t("catalog-feedback-title"),
+      detail = t("catalog-feedback-detail"),
+      mark = box && box.querySelector(".catalog-feedback-mark"),
+      retry = t("catalog-feedback-retry"),
+      loading = !!v.loading || !!f.refreshing,
+      error = String(v.error || f.error || "").replace(/^\s+|\s+$/g, ""),
+      show = loading || !!error || !l.length;
+    if (!box || !title || !detail || !retry) return;
+    if (!show) {
+      box.classList.remove("is-visible");
+      box.setAttribute("aria-busy", "false");
+      return;
+    }
+    box.classList.add("is-visible");
+    box.setAttribute("aria-busy", loading ? "true" : "false");
+    mark && mark.classList.toggle("is-loading", loading);
+    mark && mark.classList.toggle("is-error", !loading && !!error);
+    mark && mark.classList.toggle("is-empty", !loading && !error);
+    title.textContent = loading
+      ? "Cargando catálogo…"
+      : error
+        ? "No se pudo cargar el catálogo"
+        : "El catálogo está vacío";
+    detail.textContent = loading
+      ? "Estamos conectando con el catálogo. Puede tardar más de lo esperado."
+      : error || "No hay títulos disponibles en este momento.";
+    retry.style.display = loading ? "none" : "inline-flex";
+    if (!retry._catalogWired) {
+      retry._activate = function () {
+        if (!v.loading) V();
+      };
+      retry.addEventListener("click", retry._activate);
+      retry._catalogWired = !0;
+    }
   }
   function H(e, t) {
     var a = e && e._seriesGroup ? e.id : null,
@@ -1285,6 +1335,38 @@
       a
     );
   }
+  /* --- Canal recordado y canales recientes -------------------------------
+     Q se persiste en localStorage ("xuper_local_profile_v1"). Guardamos la
+     clave del canal que el espectador está viendo para reabrir la lista en
+     esa posición y para ofrecer los últimos 5 como acceso rápido. */
+  var liveChannelRestored = !1;
+  function rememberLiveChannel() {
+    try {
+      var ch = F[X.channel],
+        key = ch ? liveChannelKey(ch) : "",
+        i;
+      if (!key) return;
+      Q.liveChannel = key;
+      var recent = Q.recentChannels || [];
+      for (i = recent.length - 1; i >= 0; i--)
+        if (recent[i] === key) recent.splice(i, 1);
+      recent.unshift(key);
+      if (recent.length > 5) recent.length = 5;
+      Q.recentChannels = recent;
+      K($, Q);
+    } catch (e) { }
+  }
+  function restoreLiveChannel() {
+    var key = Q && Q.liveChannel,
+      i;
+    if (!key) return !1;
+    for (i = 0; i < F.length; i++)
+      if (liveChannelKey(F[i]) === key) {
+        X.channel = i;
+        return !0;
+      }
+    return !1;
+  }
   !(function () {
     var e = J(G, null);
     if (e)
@@ -1355,6 +1437,7 @@
     Ce,
     we,
     Se,
+    recentHost,
     xe,
     Te,
     _e,
@@ -1408,8 +1491,6 @@
       }
     }
     if (Ht) return !!n(e, "#dialog-addons");
-    if (X.episodeBrowserOpen) return !!n(e, "#player-episodes");
-    if (X.categoryPickerOpen) return !!n(e, "#player-categories");
     if (catalogFilterDialog) return !!n(e, ".catalog-filter-dialog");
     if (liveFavoritePrompt) return !!n(e, ".pc-favorite-confirm");
     if (ji) return !!n(e, "#dialog-playsettings");
@@ -1443,8 +1524,6 @@
       else if (Ut) root = t("dialog-update");
       else if (zi) root = t("player-playsetting-view");
       else if (xa) root = xa;
-      else if (X.episodeBrowserOpen) root = t("player-episodes");
-      else if (X.categoryPickerOpen) root = t("player-categories");
     }
     if ("detail" === X.screen && !root) root = t("screen-detail");
     else if ("search" === X.screen && !root) root = t("screen-search");
@@ -1464,6 +1543,7 @@
       addN(document.querySelectorAll("#home-notify .focusable"));
       if (curPage) addN(curPage.querySelectorAll(".focusable"));
       addN(document.querySelectorAll(".live-fast .focusable"));
+      addN(document.querySelectorAll("#catalog-feedback .focusable"));
       return tList;
     }
     root = root || document;
@@ -4189,6 +4269,9 @@
                 var isFirstPage = 1 === n,
                   isLastPage = !(s && s.hasMore && l.length);
                 ((Et = !0),
+                  !liveChannelRestored &&
+                  restoreLiveChannel() &&
+                  (liveChannelRestored = !0),
                   X.channel >= F.length && (X.channel = 0),
                   (isFirstPage || isLastPage) &&
                   (Qt(liveFavoritesOnly),
@@ -10889,6 +10972,7 @@
       var a = wi.querySelector(".psv-check");
       a && (a.style.display = e ? "none" : "block");
     }
+    xUpdateVodModeBadge();
   }
   function Yn() {
     if (Ti)
@@ -11580,14 +11664,9 @@
     for (
       var v = e("div", "pi-actions"),
       f = [
-        { label: "Pip", right: 446, w: 67, hidden: !0 },
-        { label: "HD", right: 389, w: 67 },
         { label: "Anterior", right: 333, w: 67 },
         { label: "Formato", right: 249, w: 120 },
         { label: "Favorito", right: 219, w: 67 },
-        { label: "Reproductor 1", right: 151, w: 90 },
-        { label: "Bloquear", right: 107, w: 67 },
-        { label: "Feedback", right: 50, w: 67 },
       ],
       h = 0;
       h < f.length;
@@ -11669,25 +11748,25 @@
       }),
       (channelSearch._onMove = function (e) {
         if ("right" === e) return rt(channelFavorites), !0;
-        if ("down" === e) return (F.length && fr(X.channel), !0);
+        if ("down" === e) return focusBelowToolbar();
         return !1;
       }),
       (channelFavorites._onMove = function (e) {
         if ("left" === e) return rt(channelSearch), !0;
         if ("right" === e) return rt(channelAll), !0;
-        if ("down" === e) return (F.length && fr(X.channel), !0);
+        if ("down" === e) return focusBelowToolbar();
         return !1;
       }),
       (channelAll._onMove = function (e) {
         if ("left" === e) return rt(channelFavorites), !0;
         if ("right" === e) return rt(channelCategory), !0;
-        if ("down" === e) return (F.length && fr(X.channel), !0);
+        if ("down" === e) return focusBelowToolbar();
         return !1;
       }),
       (channelCategory._onMove = function (e) {
         if ("left" === e) return rt(channelAll), !0;
         if ("right" === e || "up" === e) return !0;
-        if ("down" === e) return (F.length && fr(X.channel), !0);
+        if ("down" === e) return focusBelowToolbar();
         return !1;
       }),
       toolbar.appendChild(channelSearch),
@@ -11695,6 +11774,10 @@
       toolbar.appendChild(channelAll),
       toolbar.appendChild(channelCategory),
       y.appendChild(toolbar),
+      (recentHost = e("div", "pc-recent")),
+      (recentHost.id = "pc-recent"),
+      (recentHost.style.display = "none"),
+      y.appendChild(recentHost),
       Se.appendChild(y));
     var b = e("div", "pc-categories scrollable");
     ((b.id = "pc-categories"),
@@ -12083,7 +12166,103 @@
       e && e.parentNode && e.parentNode.removeChild(e),
       returnFocus && at(returnFocus) && rt(returnFocus));
   }
+  /* Acceso rápido a los últimos canales. Usa el mismo modelo de foco que el
+     resto del riel: cada chip guarda su índice real en F y se construye dentro
+     de #pc-recent. */
+  function renderRecentChannels() {
+    if (!recentHost) return;
+    a(recentHost);
+    var keys = (Q && Q.recentChannels) || [],
+      chips = [],
+      seen = {},
+      i,
+      j,
+      idx,
+      key;
+    for (i = 0; i < keys.length && chips.length < 5; i++) {
+      key = keys[i];
+      if (!key || seen[key]) continue;
+      idx = -1;
+      for (j = 0; j < F.length; j++)
+        if (liveChannelKey(F[j]) === key) {
+          idx = j;
+          break;
+        }
+      if (idx < 0) continue;
+      if (!X.adultEnabled && isAdultLiveChannel(F[idx])) continue;
+      seen[key] = !0;
+      chips.push(idx);
+    }
+    if (!chips.length) {
+      recentHost.style.display = "none";
+      if (Se) Se.classList.remove("has-recents");
+      return;
+    }
+    recentHost.style.display = "";
+    if (Se) Se.classList.add("has-recents");
+    recentHost.appendChild(e("div", "pc-recent-label", "Recientes"));
+    var chipNodes = [];
+    for (i = 0; i < chips.length; i++)
+      chipNodes.push(
+        (function (channelIndex, pos) {
+          var chip = e("div", "pc-recent-chip focusable"),
+            logo = e("div", "rc-logo");
+          chip._channel = channelIndex;
+          if (F[channelIndex].logo) {
+            logo.style.backgroundImage = "url(" + F[channelIndex].logo + ")";
+            logo.style.backgroundSize = "contain";
+            logo.style.backgroundRepeat = "no-repeat";
+            logo.style.backgroundPosition = "center";
+          }
+          chip.appendChild(logo);
+          chip.appendChild(e("div", "rc-name", F[channelIndex].name || ""));
+          chip.classList.toggle("is-current", channelIndex === X.channel);
+          chip._activate = function () {
+            Kt(channelIndex, !0);
+            rt(chip);
+          };
+          chip._onMove = function (d) {
+            if ("left" === d) {
+              if (pos > 0 && chipNodes[pos - 1]) rt(chipNodes[pos - 1]);
+              return !0;
+            }
+            if ("right" === d) {
+              if (pos < chipNodes.length - 1 && chipNodes[pos + 1])
+                rt(chipNodes[pos + 1]);
+              return !0;
+            }
+            if ("up" === d) {
+              var tb = Se && Se.querySelector(".pc-btn-search");
+              if (tb) rt(tb);
+              return !0;
+            }
+            if ("down" === d) {
+              var vis = visibleLiveIndexes(),
+                target = vis.indexOf(channelIndex) >= 0 ? channelIndex : vis[0];
+              if (void 0 !== target) fr(target);
+              return !0;
+            }
+            return !0;
+          };
+          recentHost.appendChild(chip);
+          return chip;
+        })(chips[i], i)
+      );
+  }
+  /* La flecha abajo de la barra de herramientas entra primero a Recientes. */
+  function focusBelowToolbar() {
+    if (recentHost && recentHost.style.display !== "none") {
+      var chip = recentHost.querySelector(".pc-recent-chip.focusable");
+      if (chip) {
+        rt(chip);
+        return !0;
+      }
+    }
+    if (F.length) fr(X.channel);
+    return !0;
+  }
   function hr(t) {
+    renderRecentChannels();
     var previousFocus = X.focus,
       previousChannel =
         previousFocus && void 0 !== previousFocus._channel
@@ -13675,6 +13854,9 @@
         var idx = F.indexOf(e);
         if (idx >= 0) X.channel = idx;
       }
+      /* Se guarda solo cuando el canal realmente empieza a reproducirse, no
+         al recorrer la lista con el cursor. */
+      rememberLiveChannel();
       liveStallChannel !== X.channel &&
         ((liveStallChannel = X.channel),
           (liveStallRetries = 0),
@@ -13748,6 +13930,35 @@
       t ? doResolveLive() : (eo = setTimeout(doResolveLive, 180));
     }
   }
+  /* El servicio entrega now:"En vivo" cuando el portal no manda guía de
+     programación. La insignia roja de .pi-now ya lo anuncia, así que repetir la
+     palabra producía el texto "● EN VIVO En vivo". Solo se muestra el título
+     cuando aporta información real. */
+  function xLiveProgramTitle(now) {
+    var v = String(now || "").replace(/^\s+|\s+$/g, "");
+    if (!v || /^en vivo$/i.test(v)) return "";
+    return v;
+  }
+  /* .pi-date mostraba la constante "Hoy". Una fecha real sí informa. */
+  function xTodayLabel() {
+    try {
+      var d = new Date(),
+        days = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"],
+        months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+      return days[d.getDay()] + " " + d.getDate() + " " + months[d.getMonth()];
+    } catch (e) {
+      return "";
+    }
+  }
+  /* El modo elegido por título se restaura en silencio: sin esta marca el
+     espectador no entiende por qué la imagen cambió respecto de otro título. */
+  function xUpdateVodModeBadge() {
+    var b = t("vod-mode-badge");
+    if (!b) return;
+    var smooth = "smooth" === X.streamMode;
+    b.classList.toggle("is-on", smooth);
+    b.textContent = smooth ? "Modo Fluido" : "";
+  }
   function ao() {
     var e = "live" === X.playerMode,
       t = F[X.channel] || {},
@@ -13764,10 +13975,11 @@
         (a.style.display = "block"),
         (a.textContent = r(t.index || X.channel + 1)),
         (i.textContent = t.name || ""),
-        (n.textContent = "Hoy"),
+        (n.textContent = xTodayLabel()),
+        (o.style.display = t.time ? "block" : "none"),
         (o.textContent = t.time || ""),
         (s.style.display = "block"),
-        (s.textContent = t.now || "En vivo"),
+        (s.textContent = xLiveProgramTitle(t.now)),
         (d.style.display = t.next ? "block" : "none"),
         t.next && (d.textContent = "Siguiente: " + t.next),
         (c.style.display = t.uhd ? "block" : "none"),
@@ -13778,6 +13990,7 @@
           : (p.style.backgroundImage = "")));
     else {
       we && (we.classList.remove("is-active"), (we.style.display = "none"));
+      xUpdateVodModeBadge();
       var u = X.playerItem || l[0];
       if (Ee)
         if (x(u) && X.playerEpisode) {
@@ -13796,6 +14009,13 @@
     for (var m in Xe)
       Xe.hasOwnProperty(m) &&
         Xe[m].classList.toggle("is-current", Xe[m]._channel === X.channel);
+    var recentChips = Se && Se.querySelectorAll(".pc-recent-chip");
+    if (recentChips)
+      for (var rcI = 0; rcI < recentChips.length; rcI++)
+        recentChips[rcI].classList.toggle(
+          "is-current",
+          recentChips[rcI]._channel === X.channel
+        );
     io();
     if (X.channelsOpen) {
       we && (we.classList.remove("is-active"), (we.style.display = "none"));
@@ -13841,6 +14061,12 @@
       Se && Se.classList.remove("is-active"),
       "player" === X.screen && (ao(), pi(), rt(Ce)));
   }
+  function xViewportScale(viewWidth, viewHeight, mode) {
+    var scale = Math.min(viewWidth / 1920, viewHeight / 1080);
+    if (mode === "hd" && viewWidth > 1280) scale *= 2 / 3;
+    if (!isFinite(scale) || scale <= 0) scale = 1;
+    return Math.round(1e4 * scale) / 1e4;
+  }
   function oo() {
     var e = t("app");
     if (e) {
@@ -13867,10 +14093,8 @@
       })(),
         i = a.w,
         n = a.h,
-        r = Math.min(i / 1920, n / 1080),
-        displayScale = (Q && Q.uiScaleMode === "hd" && i > 1280) ? (2 / 3) : 1;
-      r *= displayScale;
-      ((!isFinite(r) || r <= 0) && (r = 1), (r = Math.round(1e4 * r) / 1e4));
+        r = xViewportScale(i, n, Q && Q.uiScaleMode);
+      e.classList.toggle("is-small-ui", r <= 0.7);
       var o = Math.max(0, Math.round((i - 1920 * r) / 2)),
         s = Math.max(0, Math.round((n - 1080 * r) / 2));
       ((e.style.left = o + "px"),
@@ -14067,6 +14291,9 @@
     try {
       V();
     } catch (e) {
+      v.loading = !1;
+      v.error = e && e.message ? e.message : "No se pudo iniciar la carga del catálogo";
+      renderCatalogFeedback();
       console.error("loadVodCatalog error:", e);
     }
     try {

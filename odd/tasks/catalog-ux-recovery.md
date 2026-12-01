@@ -1,0 +1,98 @@
+# Catalog and TV UX recovery
+Branch: `feature/catalog-ux-recovery` | Delivery: `ask-on-risk` | Verification: Node built-in assertions, browser runtime, `tools/build-ipk.ps1`
+Objective: deliver visible catalog load/error/retry feedback, consistent focus and modal scope, readable 720p typography, and current asset cache keys.
+
+## Specs
+
+### S1 — Catalog loading, failure, and retry
+Authorized scope: implement the selected priority “Feedback de carga/error del catálogo (finding 1)” with a user-visible loading state while the catalog is pending, a clear recoverable error state when loading fails, and a retry action. The transition out of the welcome screen must not leave the user staring at an empty home while a request is pending or failed. A successful load must remove the transient feedback and preserve existing catalog/home behavior. Do not alter network bypass, DoH, playback, or protected live-TV/player behavior.
+Acceptance: pending, failed, retried, success, empty-catalog, delayed-response, and late-response cases have observable regression coverage; failed requests can be retried without restarting the app; returned content replaces loading/error state.
+Checks: focused Node/browser tests; no uncaught browser errors; preserve existing catalog fallback and Home navigation.
+
+### S2 — One focus language and modal ownership
+Authorized scope: implement the selected priority “Unificar el lenguaje de foco y el registro de modales (findings 2 y 7).” Align focused `.dps-btn` and `.psv-btn` pills on one existing XuperTV focus treatment; remove the conflicting legacy `.psv-btn.is-focused` outline/transform rule. Register `playerEpisodes` and `playerCategories` with `DialogManager` as the sole focus-scope owner, then remove only their corresponding ad-hoc `at()` / `it()` checks once equivalent manager behavior is verified. Preserve close/back, initial-focus, return-focus, and fallback-focus behavior.
+Acceptance: focus treatment is consistent for pills in the settings/player panels; focus remains inside either modal; closing by Back, close button, or selection restores the expected focus; nested modal order remains LIFO; no unrelated modal behavior changes.
+Checks: focused automated tests and browser keyboard navigation for both modals and a nested-dialog regression.
+
+### S3 — Readable text in 720p
+Authorized scope: implement the selected priority “Escala tipográfica legible (finding 4).” Improve effective readability at 1280×720, including the current `uiScaleMode` `hd` multiplier, without changing protected playback behavior or causing controls/content to overlap or clip. Keep 1080p and 4K layouts usable.
+Acceptance: at 1280×720, the smallest user-facing labels meet the implemented minimum effective text size and remain within their controls; at 1920×1080 and 3840×2160 no clipping/overlap is introduced; both `auto` and `hd` preference modes are checked.
+Checks: computed browser styles and screenshots at 1280×720, 1920×1080, and 3840×2160; inspect Home, settings/player-settings pills, and episode browser.
+
+### S4 — Asset cache-busting
+Authorized scope: update the CSS and JavaScript `?v=` values in `webos/fidelity/index.html` to the release version, as required by the accepted three-priority selection and the audited finding 8.
+Acceptance: all local stylesheet/script query versions match the release version; built IPK contains those cache keys and the matching app/service metadata.
+Checks: automated source assertions, IPK build, manifest/hash checks, and executable-bit check for service `ffmpeg`.
+
+## Tasks
+- T1 — S1 catalog status UI and retry lifecycle; route: inline; status: complete; risk: none; commit: pending.
+- T2 — S2 focus treatment and DialogManager modal scopes; route: inline; status: complete; risk: none; commit: pending.
+- T3 — S3 responsive typography and 720p verification; route: inline; status: complete; risk: none; commit: pending.
+- T4 — S4 versioned cache keys and final IPK verification; route: inline; status: complete; risk: item 5 (release asset/version metadata); commit: pending.
+
+## Log
+### L1 — Original user request
+> y lo de la interfaz o que rompe la experiencia hoy
+> 1. Cuando el catálogo falla o tarda, el usuario ve una pantalla vacía sin explicación. v.loading se escribe en app.js:921 y 925, y v.error en app.js:586, 907, 911, 912, 937, 946, 947. Ninguno se lee para pintar nada en toda la app. La welcome además tiene un temporizador fijo de 4500 ms (app.js:14057-14059) que no espera al portal. Resultado: en una red bloqueada (el escenario chileno que ya documentamos), el usuario cae en un home vacío, sin spinner, sin mensaje y sin botón de reintento. No sabe si la app está cargando o muerta.
+>
+> 2. El modo de foco cambia de idioma según el panel. El mismo botón tipo píldora tiene tres tratamientos distintos:
+>
+> .dps-btn.is-focused → degradado rojo (clean.css:~150)
+> .psv-btn.is-focused → blanco translúcido rgba(255,255,255,.22) (clean.css:4419)
+> .psv-btn.is-focused legacy → outline: 3px solid #ffffff (style.css:3374)
+> Para el espectador, "Normal / Modo Fluido" no se ilumina igual que el resto de la app. El foco es EL contrato de navegación de una TV: debería ser uno solo.
+>
+> 3. Tres capas de CSS en guerra.
+>
+> 1110 selectores, 328 redeclarados entre style.css, ui-refresh.css y clean.css.
+> 3609 !important en clean.css sobre 662 bloques de reglas.
+> 317 colores literales distintos, y cero var(--custom-property).
+> Consecuencia práctica: cualquier ajuste visual exige !important para ganar, y el resultado depende del orden de carga. Es exactamente el tipo de base donde un retoque en una pantalla rompe otra.
+>
+> 4. Texto ilegible en TVs de 720p.
+>
+> @media: 0 en los tres archivos.
+> Tamaño mínimo declarado: 11px (clean.css:2233); hay decenas entre 12 y 17px.
+> El canvas es fijo 1920×1080 y #app se escala con min(vw/1920, vh/1080) (app.js:13870). En un viewport de 1280×720 el factor es 0.667, y el modo hd lo multiplica por otro 2/3.
+> Resultado: un texto de 17px se renderiza a ~11px efectivos, y el de 11px a ~7px. A 3 metros eso no se lee.
+>
+> 5. Contraste insuficiente en el único texto legal. .welcome-free es #6b7280 a 17px, sin fondo ni scrim, sobre una imagen de fondo. Sobre negro da 4.34:1 (por debajo de 4.5:1 de AA), y sobre la imagen no hay garantía alguna. Es justo la línea "100% GRATIS · Prohibida su venta".
+>
+> 6. No hay zona segura de overscan. Cero referencias a safe-area en CSS o JS. .home-tabs arranca en left: 0 y el contenido del primer tab en padding: 0 22px (1.1% del ancho). Muchos televisores recortan ~5% del borde. La convención de 10-foot UI pide ~48–96px de inset.
+>
+> 7. Dos sistemas de modal/foco compitiendo. DialogManager mantiene una pila LIFO correcta (app.js:1604), pero at() y it() siguen consultando nueve flags ad-hoc antes de usarla: Ht, ji, Ut, zi, xa, catalogFilterDialog, liveFavoritePrompt, X.episodeBrowserOpen, X.categoryPickerOpen (app.js:1410-1418, 1439-1447). player-episodes y player-categories no están registrados en DialogManager. Es la causa estructural detrás de "el foco se escapa detrás del modal": hay dos fuentes de verdad.
+>
+> 8. Cache-busting roto en cada release. index.html:9-11 y :447 declaran style.css?v=3.2.1, clean.css?v=3.2.22, app.js?v=3.1.37 en una build 3.1.88. El checklist de la sección 6 de AGENTS.md no incluye estas cadenas, así que nadie las actualiza.
+>
+> Deuda menor pero reveladora
+> 38 valores de z-index distintos, incluyendo 999999, 2000, 1500 y un z-index:1500 !important inline en el HTML (index.html:415).
+> function li está declarada dos veces en el mismo scope (app.js:9623 y 12467). La primera gana hoisting y queda muerta; dentro de ella vive todo el liveGuard*, que se escribe pero nunca se lee. Es una capa de protección fantasma.
+> window.__xuper.version = "4.34.4" (app.js:14083) en una app 3.1.88.
+> Orden no monotónico en el selector de subtítulos: Normal, Grande, Muy grande, Pequeño (index.html:329-332).
+> Etiquetas inconsistentes para la misma acción: "Salir" / "Salida" / "Volver" / "‹ Volver" / "Cerrar / Volver".
+> Si tuviera que elegir tres
+> Feedback de carga/error del catálogo (finding 1). Es el único que hoy hace que la app parezca rota cuando la red falla, y es barato.
+> Unificar el lenguaje de foco y el registro de modales (findings 2 y 7). Elimina una clase entera de bugs recurrentes.
+> Escala tipográfica legible (finding 4). Sin esto, todo lo demás es cosmética sobre texto que no se lee. tienes que probbar todo antes de asegurar hazle pruebas
+
+### L2 — User-approved scope
+> Los tres prioritarios (Recomendado)
+>
+> 1) Feedback de carga/error del catálogo con reintento. 2+7) Unificar el foco y registrar player-episodes/player-categories en DialogManager. 4) Escala tipográfica legible en 720p. Más el cache-busting (#8), que ya exige AGENTS.md. Menos superficie de regresión.
+
+### L3 — Verified baseline
+- Repository has no checked-in JavaScript test runner or tests; Node.js is available. Tests must be added as deterministic checks for these behaviors, then followed by browser/build verification.
+- In `at()` / `it()`, DialogManager is consulted first, but the episode/category flags remain fallback scopes; both player dialogs already call `DialogManager.open()` / `.close()`, so remove the redundant fallback ownership only after tests prove navigation/back/restore remains intact.
+- Prior uncommitted, authorized v3.1.89 Live TV / Modo Fluido UX work is already in this working tree; preserve it and roll all authorized work into the next test IPK, without publishing.
+
+### L4 — T1–T3 verification
+- RED was observed before implementation: all five initial contract tests failed on absent catalog UI, duplicate focus scopes, divergent focus CSS, missing small-ui class, and stale cache keys.
+- GREEN: `node --check webos/fidelity/js/app.js`; focused Node tests passed for catalog loading/error/retry/empty states, DialogManager modal containment/return focus/LIFO Back, matching pill focus, and viewport scales. Full suite currently has 7 passes and only the expected S4 cache-version failure.
+- Browser preview used the isolated `tests/ui-preview.html` fixture and local-only server. At the simulated 2/3 canvas scale, the new 24px text renders at 16px; both focus pills computed to the same gradient/outline/transform; catalog status panel fit within the 1280×720 simulated canvas; browser console had no errors. The in-app browser viewport itself was 800×482, so this is not physical TV hardware proof.
+- Opening the actual app preview unexpectedly entered the existing Live TV player; that tab was closed immediately. No further full-app browser launches will be used to avoid playback side effects.
+
+### L5 — T4 and final verification
+- `node --check` passed for `webos/fidelity/js/app.js`, `tests/ui-regression.test.js`, and `tests/ui-preview-server.js`; `node --test tests/ui-regression.test.js`: 10 passed, 0 failed.
+- `tools/build-ipk.ps1 -Out dist` succeeded for v3.1.90. IPK SHA256 `F8394F37A34969604CC57D3A2F992F221FDDD17C9E64AE2176A4BDB2A4FFD2D5`, size 22,803,394 bytes; `version.json` hash matches.
+- Inspected IPK contents: app/service versions 3.1.90, all four local asset cache keys match, all 24 Luna commands are `public:false`, and service `ffmpeg` is mode 0755.
+- `git diff --check` passed. `scratch/verify_agents_rule.js` is absent, so that repository-specific verifier could not be run. No physical webOS TV or full-app playback test was run; the package is for user testing and no Release/tag/push was created.

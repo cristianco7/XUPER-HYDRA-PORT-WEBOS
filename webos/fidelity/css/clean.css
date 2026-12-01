@@ -4418,14 +4418,15 @@ body,
 
 .psv-btn.is-focused,
 .psv-btn:hover {
-  background: rgba(255, 255, 255, 0.22) !important;
-  border: 2px solid rgba(255, 255, 255, 0.95) !important;
+  background: -webkit-linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
+  background: linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
+  border: 2px solid #ffffff !important;
   outline: none !important;
   color: #ffffff !important;
-  font-weight: 700 !important;
-  -webkit-transform: none !important;
-  transform: none !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75) !important;
+  font-weight: 800 !important;
+  -webkit-transform: scale(1.03) !important;
+  transform: scale(1.03) !important;
+  box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.6) !important;
   z-index: 10 !important;
 }
 
@@ -6514,5 +6515,296 @@ body.is-focused {
 }
 .telemetry-hud .thud-highlight {
   color: #facc15;
+}
+
+
+/* =============================================================================
+   CANALES EN VIVO: acceso rápido a los últimos canales
+   El header crece para alojar la tira de recientes; la lista conserva su
+   altura útil (bottom: 84px) y sigue mostrando las mismas filas.
+   ============================================================================= */
+.player-channels.has-recents .pc-header {
+  height: 218px !important;
+  justify-content: flex-start !important;
+}
+.player-channels .pc-recent {
+  position: static !important;
+  margin-top: 12px !important;
+  height: 56px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  overflow: hidden !important;
+}
+.player-channels .pc-recent-label {
+  flex: 0 0 auto !important;
+  margin-right: 4px !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: 1px !important;
+  text-transform: uppercase !important;
+  color: #8f8e88 !important;
+}
+.player-channels .pc-recent-chip {
+  position: relative !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: 56px !important;
+  padding: 0 12px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+.player-channels .pc-recent-chip .rc-logo {
+  flex: 0 0 32px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 6px !important;
+  background: rgba(0, 0, 0, 0.35) !important;
+}
+.player-channels .pc-recent-chip .rc-name {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  color: #e5e7eb !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.player-channels .pc-recent-chip.is-current {
+  border-color: #e50914 !important;
+}
+.player-channels .pc-recent-chip.is-focused {
+  background: rgba(255, 255, 255, 0.25) !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 0 0 2px #ffffff, 0 6px 18px rgba(0, 0, 0, 0.6) !important;
+  outline: none !important;
+}
+.player-channels .pc-recent-chip.is-focused .rc-name {
+  color: #ffffff !important;
+}
+.player-channels.has-recents .pc-div {
+  top: 218px !important;
+}
+.player-channels.has-recents .pc-list {
+  top: 220px !important;
+}
+
+/* Badge de modo en la infobar VOD: solo aparece en Modo Fluido, para que el
+   espectador sepa por qué la imagen difiere respecto de otro título. */
+.vod-mode-badge {
+  display: none;
+  margin-left: 18px;
+  margin-right: auto;
+  padding: 5px 14px;
+  border-radius: 10px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  color: #ffd7a1;
+  background: rgba(224, 168, 78, 0.16);
+  border: 1px solid rgba(224, 168, 78, 0.55);
+}
+.vod-mode-badge.is-on {
+  display: inline-block;
+}
+
+/* Catalog connection feedback: keep the app legible instead of leaving an
+   empty home. The content underneath remains available while the request runs
+   or when the bundled fallback is shown. */
+.catalog-feedback {
+  display: none !important;
+  position: absolute !important;
+  z-index: 20 !important;
+  right: 64px !important;
+  bottom: 72px !important;
+  width: 760px !important;
+  min-height: 132px !important;
+  padding: 22px 26px !important;
+  display: -webkit-box !important;
+  display: -webkit-flex !important;
+  display: flex !important;
+  -webkit-box-align: center !important;
+  -webkit-align-items: center !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  border: 2px solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 18px !important;
+  background: rgba(16, 18, 22, 0.97) !important;
+  color: #ffffff !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65) !important;
+}
+.catalog-feedback.is-visible {
+  display: -webkit-box !important;
+  display: -webkit-flex !important;
+  display: flex !important;
+}
+.catalog-feedback-mark {
+  position: relative !important;
+  -webkit-box-flex: 0 !important;
+  -webkit-flex: 0 0 42px !important;
+  flex: 0 0 42px !important;
+  margin-right: 20px !important;
+  width: 42px !important;
+  height: 42px !important;
+  border: 4px solid rgba(255, 255, 255, 0.22) !important;
+  border-top-color: #e50914 !important;
+  border-radius: 50% !important;
+  box-sizing: border-box !important;
+}
+.catalog-feedback-mark.is-loading {
+  animation: catalog-feedback-spin 1s linear infinite !important;
+}
+.catalog-feedback-mark.is-error {
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #e50914 !important;
+}
+.catalog-feedback-mark.is-error::before,
+.catalog-feedback-mark.is-empty::before {
+  content: "!" !important;
+  position: absolute !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  display: block !important;
+  font-size: 30px !important;
+  line-height: 42px !important;
+  font-weight: 900 !important;
+  text-align: center !important;
+  color: #ffffff !important;
+}
+.catalog-feedback-mark.is-empty {
+  border: 0 !important;
+  background: #64748b !important;
+}
+.catalog-feedback-mark.is-empty::before {
+  content: "0" !important;
+}
+@keyframes catalog-feedback-spin {
+  to { transform: rotate(360deg); }
+}
+.catalog-feedback-copy {
+  -webkit-box-flex: 1 !important;
+  -webkit-flex: 1 1 auto !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  margin-right: 20px !important;
+}
+.catalog-feedback-title {
+  font-size: 26px !important;
+  line-height: 32px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+}
+.catalog-feedback-detail {
+  margin-top: 6px !important;
+  max-height: 48px !important;
+  overflow: hidden !important;
+  font-size: 18px !important;
+  line-height: 24px !important;
+  color: #cbd5e1 !important;
+  word-break: break-word !important;
+}
+.catalog-feedback-retry {
+  -webkit-box-flex: 0 !important;
+  -webkit-flex: 0 0 auto !important;
+  flex: 0 0 auto !important;
+  margin-left: 20px !important;
+  min-width: 164px !important;
+  height: 58px !important;
+  padding: 0 20px !important;
+  border: 2px solid #ffffff !important;
+  border-radius: 12px !important;
+  background: linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
+  color: #ffffff !important;
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  outline: none !important;
+}
+.catalog-feedback-retry.is-focused {
+  box-shadow: 0 0 0 3px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.55) !important;
+  transform: scale(1.04) !important;
+}
+
+/* The 1920x1080 canvas can be scaled to 2/3 size on 720p panels and in the
+   user's compact HD mode. Raise small copy in those cases so 24 design pixels
+   remain at least 16 rendered pixels, and expand the few fixed controls that
+   would otherwise clip that type. */
+#app.is-small-ui .settings-group,
+#app.is-small-ui .settings-desc,
+#app.is-small-ui .psv-header-badge,
+#app.is-small-ui .psv-tip-pill,
+#app.is-small-ui .psv-ep-prefix,
+#app.is-small-ui .psv-ep-status-tag,
+#app.is-small-ui .psv-ep-title,
+#app.is-small-ui .psv-range-btn,
+#app.is-small-ui .psv-all-episodes-btn,
+#app.is-small-ui .pe-col-label,
+#app.is-small-ui .pe-ep .pe-meta,
+#app.is-small-ui .pe-ep .pe-desc,
+#app.is-small-ui .pe-hint,
+#app.is-small-ui .pc-row-addon-promo .promo-sub,
+#app.is-small-ui .da-preset-desc,
+#app.is-small-ui .du-status-subtext,
+#app.is-small-ui .pc-search-label,
+#app.is-small-ui .pc-search-input,
+#app.is-small-ui .welcome-free,
+#app.is-small-ui .tabs-word,
+#app.is-small-ui .tabs-tag,
+#app.is-small-ui .tag-badge,
+#app.is-small-ui .section-badge-score,
+#app.is-small-ui .section-badge-cc,
+#app.is-small-ui .history-rail-card .history-rail-badge,
+#app.is-small-ui .telemetry-hud .thud-close-hint,
+#app.is-small-ui .telemetry-hud .thud-body,
+#app.is-small-ui .subs-preview-badge {
+  font-size: 24px !important;
+  line-height: 30px !important;
+}
+#app.is-small-ui .tabs-brand,
+#app.is-small-ui .tabs-brand-text {
+  height: 68px !important;
+}
+#app.is-small-ui .psv-ep-btn {
+  width: 220px !important;
+  min-width: 220px !important;
+  height: 132px !important;
+}
+#app.is-small-ui .psv-ep-title {
+  max-width: 180px !important;
+}
+#app.is-small-ui .psv-range-btn,
+#app.is-small-ui .psv-all-episodes-btn {
+  height: 46px !important;
+  line-height: 46px !important;
+}
+#app.is-small-ui .pe-ep {
+  min-height: 176px !important;
+}
+#app.is-small-ui .pe-ep .pe-desc {
+  line-height: 30px !important;
+  -webkit-line-clamp: 2 !important;
+}
+#app.is-small-ui .pc-search-box {
+  height: 70px !important;
+}
+#app.is-small-ui .pc-search-input {
+  height: 42px !important;
+}
+#app.is-small-ui .tag-badge,
+#app.is-small-ui .section-badge-score,
+#app.is-small-ui .section-badge-cc,
+#app.is-small-ui .history-rail-card .history-rail-badge {
+  min-height: 34px !important;
+  box-sizing: border-box !important;
 }
 
