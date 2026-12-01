@@ -12,12 +12,12 @@ Checks: focused Node/browser tests; no uncaught browser errors; preserve existin
 ### S2 — One focus language and modal ownership
 Authorized scope: implement the selected priority “Unificar el lenguaje de foco y el registro de modales (findings 2 y 7).” Align focused `.dps-btn` and `.psv-btn` pills on one existing XuperTV focus treatment; remove the conflicting legacy `.psv-btn.is-focused` outline/transform rule. Register `playerEpisodes` and `playerCategories` with `DialogManager` as the sole focus-scope owner, then remove only their corresponding ad-hoc `at()` / `it()` checks once equivalent manager behavior is verified. Preserve close/back, initial-focus, return-focus, and fallback-focus behavior.
 Acceptance: focus treatment is consistent for pills in the settings/player panels; focus remains inside either modal; closing by Back, close button, or selection restores the expected focus; nested modal order remains LIFO; no unrelated modal behavior changes.
-Checks: focused automated tests and browser keyboard navigation for both modals and a nested-dialog regression.
+Checks: Node VM tests execute the production DialogManager for both player dialogs, focus containment, focus restoration, and nested Back; isolated-browser focus-style parity. Full-app key navigation was not exercised because opening the app preview auto-starts protected Live TV.
 
 ### S3 — Readable text in 720p
 Authorized scope: implement the selected priority “Escala tipográfica legible (finding 4).” Improve effective readability at 1280×720, including the current `uiScaleMode` `hd` multiplier, without changing protected playback behavior or causing controls/content to overlap or clip. Keep 1080p and 4K layouts usable.
 Acceptance: at 1280×720, the smallest user-facing labels meet the implemented minimum effective text size and remain within their controls; at 1920×1080 and 3840×2160 no clipping/overlap is introduced; both `auto` and `hd` preference modes are checked.
-Checks: computed browser styles and screenshots at 1280×720, 1920×1080, and 3840×2160; inspect Home, settings/player-settings pills, and episode browser.
+Checks: Node tests cover scale/class decisions at 1280×720, 1920×1080 auto/hd, and 3840×2160 auto/hd; isolated-browser screenshot and computed styles at the 2/3 canvas scale for navigation, player-settings pills, and episode controls. Physical 1920×1080/4K TV rendering was not available and remains for device confirmation.
 
 ### S4 — Asset cache-busting
 Authorized scope: update the CSS and JavaScript `?v=` values in `webos/fidelity/index.html` to the release version, as required by the accepted three-priority selection and the audited finding 8.
@@ -25,10 +25,10 @@ Acceptance: all local stylesheet/script query versions match the release version
 Checks: automated source assertions, IPK build, manifest/hash checks, and executable-bit check for service `ffmpeg`.
 
 ## Tasks
-- T1 — S1 catalog status UI and retry lifecycle; route: inline; status: complete; risk: none; commit: pending.
-- T2 — S2 focus treatment and DialogManager modal scopes; route: inline; status: complete; risk: none; commit: pending.
-- T3 — S3 responsive typography and 720p verification; route: inline; status: complete; risk: none; commit: pending.
-- T4 — S4 versioned cache keys and final IPK verification; route: inline; status: complete; risk: item 5 (release asset/version metadata); commit: pending.
+- T1 — S1 catalog status UI and retry lifecycle; route: inline; status: complete; risk: none; commit: `a9a0a90`.
+- T2 — S2 focus treatment and DialogManager modal scopes; route: inline; status: complete; risk: none; commit: `a9a0a90`.
+- T3 — S3 responsive typography and 720p verification; route: inline; status: complete; risk: none; commit: `a9a0a90`.
+- T4 — S4 versioned cache keys and final IPK verification; route: inline; status: complete; risk: item 5 (release asset/version metadata); commit: `a9a0a90`.
 
 ## Log
 ### L1 — Original user request
@@ -96,3 +96,6 @@ Checks: automated source assertions, IPK build, manifest/hash checks, and execut
 - `tools/build-ipk.ps1 -Out dist` succeeded for v3.1.90. IPK SHA256 `F8394F37A34969604CC57D3A2F992F221FDDD17C9E64AE2176A4BDB2A4FFD2D5`, size 22,803,394 bytes; `version.json` hash matches.
 - Inspected IPK contents: app/service versions 3.1.90, all four local asset cache keys match, all 24 Luna commands are `public:false`, and service `ffmpeg` is mode 0755.
 - `git diff --check` passed. `scratch/verify_agents_rule.js` is absent, so that repository-specific verifier could not be run. No physical webOS TV or full-app playback test was run; the package is for user testing and no Release/tag/push was created.
+
+### L6 — Local commit
+- `a9a0a90` (`feat(ui): add catalog recovery and readable TV controls`) contains T1–T4. It is local to `feature/catalog-ux-recovery`; no push, PR, tag, or Release was created.
