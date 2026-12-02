@@ -1,10 +1,10 @@
 {
-  "version": "3.1.97",
+  "version": "3.1.98",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.97/com.webosflux.xuptertv.fidelity_3.1.97_all.ipk",
-  "sha256": "20D0B24B96496B9F22B1C597B0C00E961C54350186896DFC39233E250BA99C40",
-  "changelog": "v3.1.97: Corrige el logo roto de la pantalla de carga y de la barra superior (faltaba images/logo-mark.png en el paquete), el recorte excesivo de las películas y los botones de formato de pantalla. El formato de pantalla ahora parte de Normal (contain) y las películas se ven completas, sin zoom; la elección de Pantalla completa, Normal, 16:9 o 4:3 se guarda y se respeta en los próximos títulos. La pestaña HISTORIAL de la barra superior deja de quedar debajo de los botones de Buscar, Filtrar, Mi cuenta, Wi-Fi y reloj. Mantiene todo lo de 3.1.96 y anteriores.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.98/com.webosflux.xuptertv.fidelity_3.1.98_all.ipk",
+  "sha256": "C88C8EFD4233AE16F2CD86672F8863CDC9077F76DA5DB881CE28728ACC74DF25",
+  "changelog": "v3.1.98: Corrige el auto-avance de series. Al terminar un capítulo la app lo repetía en lugar de pasar al siguiente: el guardián de fin prematuro comparaba la posición con la duración informada por el portal, que puede ser más larga que el archivo real (redondeada, de la serie completa o en milisegundos). Ahora manda la duración real del video, los metadatos en milisegundos se normalizan y una segunda terminación corta del mismo capítulo se considera el final real, así que avanza siempre al siguiente episodio. Mantiene todo lo de 3.1.97 y anteriores.",
   "releaseDate": "2026-12-02",
-  "releasedAt": "2026-12-02T19:17:48Z"
+  "releasedAt": "2026-12-02T20:00:00Z"
 }
