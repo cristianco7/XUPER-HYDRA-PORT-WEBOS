@@ -1,10 +1,10 @@
 {
-  "version": "3.1.91",
+  "version": "3.1.92",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.91/com.webosflux.xuptertv.fidelity_3.1.91_all.ipk",
-  "sha256": "9E5BD6D06B55C85A74E33DEE242AB92FC68AB2094E0E2569BFD91A109B4CB4D9",
-  "changelog": "v3.1.91: Corrige el carrusel del catálogo. El aviso de carga ya no queda superpuesto sobre los rieles cuando el catálogo terminó de cargar. Cada fila carga sus diez carátulas en lugar de mostrar placeholders repetidos, y las tarjetas sin imagen muestran el título del contenido. La pestaña de películas ahora dice PELÍCULA. Mantiene lo de 3.1.90: feedback de catálogo con reintento, foco unificado, DialogManager en los modales, tipografía legible en 720p, cache keys actualizadas, TV en vivo con último canal, recientes e infobar, y el badge de Modo Fluido en VOD.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.92/com.webosflux.xuptertv.fidelity_3.1.92_all.ipk",
+  "sha256": "215BB8D2101998F754B58714A4E9C5094B278898E5A5E8009CED4AB1CA7CD90B",
+  "changelog": "v3.1.92: El banner de destacados ya no repite las películas que están en las seis tarjetas de abajo: rota solo con títulos que no están en pantalla y nunca muestra el mismo título en las dos tarjetas grandes. Mantiene lo de 3.1.91: el aviso de carga no queda superpuesto sobre los rieles, cada fila carga sus diez carátulas, las tarjetas sin imagen muestran el título y la pestaña dice PELÍCULA. Sigue incluyendo lo de 3.1.90: feedback de catálogo con reintento, foco unificado, DialogManager en los modales, tipografía legible en 720p, cache keys actualizadas, TV en vivo con último canal, recientes e infobar, y el badge de Modo Fluido en VOD.",
   "releaseDate": "2026-12-01",
-  "releasedAt": "2026-12-02T04:38:56Z"
+  "releasedAt": "2026-12-02T04:47:50Z"
 }

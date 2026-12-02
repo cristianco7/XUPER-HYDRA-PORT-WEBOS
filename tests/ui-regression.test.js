@@ -307,6 +307,27 @@ test("catalog nav labels keep singular accented names matching their sections", 
   assert.equal(/"PELICULA"/.test(app), false, "movies tab label must not be PELICULA");
 });
 
+test("hero carousel rotation only shows titles that are not already on screen", () => {
+  const context = { console };
+  vm.runInNewContext(
+    functionBody(app, "function unseenHeroRotation(", "function fa("),
+    context
+  );
+  const shown = [1, 2, 3, 4, 5, 6].map((id) => ({ id: String(id) }));
+  const pool = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((id) => ({ id: String(id) }));
+  const rotated = vm.runInNewContext("unseenHeroRotation(pool, shown)", { ...context, pool, shown });
+  const ids = Array.from(rotated).map((item) => item.id);
+  assert.deepEqual(ids, ["7", "8", "9", "10"]);
+  // Nothing left to rotate to when the pool is exactly what is on screen.
+  const same = vm.runInNewContext("unseenHeroRotation(pool, pool)", { ...context, pool });
+  assert.equal(same.length, 0);
+  // Entries without an id can never be rotated in.
+  assert.deepEqual(
+    Array.from(vm.runInNewContext("unseenHeroRotation([{title:'x'},{}],[])", context)).length,
+    0
+  );
+});
+
 test("DialogManager is the only focus-scope owner for player episode/category dialogs", () => {
   const atBody = functionBody(app, "function at(e)", "function it()");
   const itBody = functionBody(app, "function it()", "function smoothScroll(");

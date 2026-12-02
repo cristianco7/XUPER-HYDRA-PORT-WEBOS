@@ -34,7 +34,8 @@ Checks: Node regression tests plus guarded catalog-only browser verification; no
 - T2 — S2 focus treatment and DialogManager modal scopes; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T3 — S3 responsive typography and 720p verification; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T4 — S4 versioned cache keys and final IPK verification; route: inline; status: complete; risk: item 5 (release asset/version metadata); commit: `a9a0a90`.
-- T5 — S5 catalog carousel visibility, poster prefetch, and tab label; route: inline; status: complete; risk: none; commit: pending.
+- T5 — S5 catalog carousel visibility, poster prefetch, and tab label; route: inline; status: complete; risk: none; commit: `3e2b7c9`.
+- T6 — S5 hero banner rotates only unseen titles; route: inline; status: complete; risk: none; commit: pending.
 
 ## Log
 ### L1 — Original user request
@@ -120,3 +121,13 @@ Checks: Node regression tests plus guarded catalog-only browser verification; no
 
 ### L9 — Risk
 - Risk: none for the CSS cascade and nav label; the prefetch widens the existing image window only and keeps eviction for far rails, so the memory guard of slow TVs is preserved.
+
+### L10 — Hero banner repetition (T6)
+- User feedback: the carousel had no point because it “pasa las mismas películas de las 6 que están ahí”.
+- Measured in the guarded catalog preview before changing anything: the six bento titles are La Odisea, Contra el huracán, Batman: El Caballero de La Noche, Guasón, Cruella and Escuadrón Suicida; rails 0–12 start with entirely different titles (Rammstein, Parásitos, Venom, …), so the rails do not duplicate the bento.
+- The duplication is the banner rotation: `fa()` rotated `a.pool` (the same ten-item hero pool) inside a band that already shows pool[0..5]. Sampling the first big card every ~5 s produced exactly the visible tiles, including a frame with “Contra el huracán” in both big cards.
+- Fix: new `unseenHeroRotation(pool, shownItems)` excludes every id already rendered in the bento; the interval rotates that reduced pool, and when fewer than two unseen titles remain the dots are hidden and no timer starts.
+- RED first: the rotation test failed on the missing helper. GREEN: `node --check` OK and `node --test tests/ui-regression.test.js` → 15 passed, 0 failed.
+- Guarded browser re-check: samples were La Odisea → Venom → Animales fantásticos → Into the Woods with “Contra el huracán” fixed in the second card; no sample repeated a tile title and no frame repeated the title across both big cards. No playback, live, or service requests.
+- Risk: none (banner rotation only, inside the authorized carousel zone).
+

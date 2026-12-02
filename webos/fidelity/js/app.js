@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.91";
+  var APP_VERSION = "3.1.92";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -5346,6 +5346,28 @@
       o.appendChild(e("span", "bento-dot" + (s === r ? " is-active" : "")));
     return o;
   }
+  /* El banner rotaba con el mismo pool que alimenta las seis tarjetas
+     visibles: el "carrusel" pasaba justo los títulos que ya estaban en
+     pantalla y hasta podía mostrar el mismo título en las dos tarjetas
+     grandes a la vez. La rotación usa solo títulos que no están en la grilla. */
+  function unseenHeroRotation(pool, shownItems) {
+    var shown = {};
+    var i;
+    var list = shownItems || [];
+    for (i = 0; i < list.length; i++) {
+      var shownItem = list[i];
+      if (shownItem && shownItem.id) shown[String(shownItem.id)] = !0;
+    }
+    var out = [];
+    var candidates = pool || [];
+    for (i = 0; i < candidates.length; i++) {
+      var candidate = candidates[i];
+      if (!candidate || !candidate.id) continue;
+      if (shown[String(candidate.id)]) continue;
+      out.push(candidate);
+    }
+    return out;
+  }
   function fa(e, t, a) {
     a = a || {};
     var i = t.length ? t : l;
@@ -5377,6 +5399,12 @@
       // Auto-rotación del carrusel bento (dots + tarjeta principal 01)
       if (a.dots && a.dots > 1 && firstCard) {
         var pool = a.pool && a.pool.length >= a.dots ? a.pool : i;
+        var rotatePool = unseenHeroRotation(pool, i);
+        if (rotatePool.length < 2) {
+          // Sin títulos nuevos que rotar, el banner queda fijo y sin dots.
+          if (dotsContainer) dotsContainer.style.display = "none";
+          return;
+        }
         var dotElements = dotsContainer ? dotsContainer.querySelectorAll(".bento-dot") : [];
         var currentDotIndex = 0;
         var rotateTimer = setInterval(function () {
@@ -5390,7 +5418,7 @@
             dotElements[d].classList.toggle("is-active", d === currentDotIndex);
           }
           // Cambiar item de la primera tarjeta
-          var nextItem = pool[currentDotIndex % pool.length];
+          var nextItem = rotatePool[currentDotIndex % rotatePool.length];
           if (nextItem) {
             firstCard._item = nextItem;
             firstCard._activate = function () { ba(nextItem); };
