@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.96";
+  var APP_VERSION = "3.1.97";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -1255,7 +1255,10 @@
       searchFocus: null,
       playback: {
         streamMode: "normal",
-        screen: 0,
+        /* 1 = "Normal" (contain): muestra la película completa sin recortar.
+           El valor 0 ("Pantalla completa"/cover) ampliaba los títulos con
+           relación de aspecto más ancha que 16:9. */
+        screen: 1,
         audio: 0,
         subLang: 0,
         size: 0,
@@ -1399,6 +1402,18 @@
       if (!localStorage.getItem("xuper_subtitle_pref_v2")) {
         X.playback.subtitle = !1;
         localStorage.setItem("xuper_subtitle_pref_v2", "1");
+        K(G, X.playback);
+      }
+    } catch (e) { }
+    /* Migración: el formato de pantalla guardado por defecto era "Pantalla
+       completa" (cover), que recortaba las películas con relación de aspecto
+       más ancha que 16:9. Se pasa una sola vez a "Normal" (contain) para
+       mostrarlas completas; el espectador puede cambiarlo de nuevo cuando
+       quiera y esa elección se respeta. */
+    try {
+      if (!localStorage.getItem("xuper_aspect_contain_v1")) {
+        X.playback.screen = 1;
+        localStorage.setItem("xuper_aspect_contain_v1", "1");
         K(G, X.playback);
       }
     } catch (e) { }
@@ -11099,17 +11114,51 @@
         i && (i.style.display = a ? "block" : "none");
       }
   }
-  function Zn(e) {
-    ((tn = e || "contain"),
-      xe &&
-      (xe.classList.remove(
+  /* Ajusta la caja real del <video> al modo "Normal" (contain). Algunos
+     televisores no aplican object-fit al plano de vídeo nativo, así que
+     además del CSS se dimensiona el elemento con la relación de aspecto real
+     de la pista: el espectador ve la película completa y con barras. */
+  function applyAspectBox() {
+    if (!xe) return;
+    var vw = xe.videoWidth || 0,
+      vh = xe.videoHeight || 0;
+    if ("contain" === tn && vw > 0 && vh > 0) {
+      var W = 1920,
+        H = 1080,
+        scale = Math.min(W / vw, H / vh),
+        w = Math.round(vw * scale),
+        h = Math.round(vh * scale);
+      xe.style.width = w + "px";
+      xe.style.height = h + "px";
+      xe.style.left = Math.round((W - w) / 2) + "px";
+      xe.style.top = Math.round((H - h) / 2) + "px";
+    } else {
+      xe.style.width = "";
+      xe.style.height = "";
+      xe.style.left = "";
+      xe.style.top = "";
+    }
+  }
+  function Zn(e, persist) {
+    tn = e || "contain";
+    if (xe) {
+      xe.classList.remove(
         "aspect-cover",
         "aspect-contain",
         "aspect-16-9",
         "aspect-4-3"
-      ),
-        xe.classList.add("aspect-" + tn)),
-      Yn());
+      );
+      xe.classList.add("aspect-" + tn);
+    }
+    if (persist) {
+      var idx = ["cover", "contain", "16-9", "4-3"].indexOf(tn);
+      if (idx >= 0) {
+        X.playback.screen = idx;
+        Y();
+      }
+    }
+    applyAspectBox();
+    Yn();
   }
   function er(e) {
     if ((mi || lr(), mi)) {
@@ -11570,6 +11619,7 @@
         (Ge = t("pcat-grid")),
         (Qe = t("pcat-sub")),
         (xe = t("player-video")),
+        xe && xe.addEventListener("loadedmetadata", applyAspectBox),
         (_e = t("player-status")),
         (ke = t("next-episode-loading")),
         (Le = t("player-mode-hint")),
@@ -11658,7 +11708,7 @@
       for (var i = Ti.querySelectorAll(".psv-btn"), n = 0; n < i.length; n++)
         (function (e) {
           e._activate = function () {
-            Zn(e.getAttribute("data-aspect"));
+            Zn(e.getAttribute("data-aspect"), true);
           };
         })(i[n]);
     if (

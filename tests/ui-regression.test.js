@@ -548,6 +548,59 @@ test("viewport scale and 720p typography compensation cover HD modes", () => {
   assert.equal(Math.round(24 * scaleFor(1280, 720, "auto") * 100) / 100, 16);
 });
 
+test("aspect mode keeps the real video ratio and persists the choice", () => {
+  assert.match(app, /screen:\s*1,/, "the default screen mode must be Normal (contain)");
+  assert.match(app, /xuper_aspect_contain_v1/, "stored cover mode needs a one-time migration to contain");
+
+  const context = {
+    tn: "contain",
+    xe: null,
+    X: { playback: { screen: 0 } },
+    Y() {},
+    Yn() {},
+  };
+  context.xe = {
+    videoWidth: 1920,
+    videoHeight: 804,
+    style: {},
+    classList: {
+      names: new Set(),
+      add(name) { this.names.add(name); },
+      remove() { for (const name of arguments) this.names.delete(name); },
+    },
+  };
+  vm.runInNewContext(
+    functionBody(app, "function applyAspectBox()", "function Zn(") +
+      "\n" +
+      functionBody(app, "function Zn(e, persist)", "function er(e)"),
+    context,
+  );
+
+  vm.runInNewContext("applyAspectBox()", context);
+  assert.deepEqual(context.xe.style, {
+    width: "1920px",
+    height: "804px",
+    left: "0px",
+    top: "138px",
+  });
+
+  vm.runInNewContext('tn = "cover"; applyAspectBox()', context);
+  assert.deepEqual(context.xe.style, { width: "", height: "", left: "", top: "" });
+
+  vm.runInNewContext('Zn("4-3", true)', context);
+  assert.equal(context.X.playback.screen, 3);
+  assert.ok(context.xe.classList.names.has("aspect-4-3"));
+});
+
+test("logo mark ships with the app and is referenced by both headers", () => {
+  assert.ok(
+    fs.existsSync(path.join(root, "webos/fidelity/images/logo-mark.png")),
+    "images/logo-mark.png must exist in the package",
+  );
+  assert.match(html, /images\/logo-mark\.png/);
+  assert.match(app, /images\/logo-mark\.png/);
+});
+
 test("all local assets use the app release version for cache busting", () => {
   const version = JSON.parse(read("version.json")).version;
   const appVersion = read("webos/fidelity/appinfo.json").match(/"version"\s*:\s*"([^"]+)"/);
