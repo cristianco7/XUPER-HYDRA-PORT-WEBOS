@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.97";
+  var APP_VERSION = "3.1.98";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -10977,6 +10977,16 @@
       (ke.classList.remove("is-active"), (ke.style.backgroundImage = "")));
   }
   var autoNextKey = "";
+  /* Guardián de fin prematuro. El portal puede informar una duración mayor que
+     la del archivo real (redondeada, de la serie completa o en milisegundos).
+     Cuando el capítulo terminaba de verdad, ese desfase hacía creer que la
+     conexión se había cortado: se reconectaba el mismo capítulo en el final y
+     el ciclo se repetía sin avanzar nunca. Ahora manda la duración real del
+     <video> y una segunda terminación corta del mismo capítulo se considera el
+     final legítimo. */
+  var prematureEndKey = "",
+    prematureEndRetries = 0,
+    prematureEndPos = -1;
   function Qn() {
     var e = X.playerItem;
     if (e && x(e) && "player" === X.screen) {
@@ -10985,24 +10995,55 @@
          porque se cerró la conexión HTTP. En ese caso NO se debe cambiar de capítulo,
          sino reconectar la emisión en el segundo actual. */
       var cur = 0,
-        dur = Hr();
+        dur = Hr(),
+        playerDur = 0;
       if (xe) {
         cur = br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0;
+        playerDur =
+          isFinite(xe.duration) && xe.duration > 0 ? xe.duration : 0;
       }
+      /* Más de 100000 s (27 h) no es un capítulo ni una película: el portal
+         entregó la duración en milisegundos. */
+      if (!playerDur && dur > 1e5) dur = dur / 1e3;
+      /* Si el reproductor conoce la duración real del archivo, es la única
+         referencia fiable: los metadatos del portal pueden ser más largos. */
+      if (playerDur > 60) dur = playerDur;
       if (dur > 60 && cur < Math.min(dur * 0.95, dur - 30)) {
-        console.warn(
-          "[vod] onended prematuro a los " +
-            Math.round(cur) +
-            "s de " +
-            Math.round(dur) +
-            "s. Reconectando capítulo actual..."
-        );
-        if (cur > 3) {
-          X.resumePosition = Math.floor(cur);
+        var guardKey =
+          String(e.id || "") +
+          "|" +
+          String((X.playerEpisode && X.playerEpisode.id) || "");
+        var sameShortEnd =
+          guardKey === prematureEndKey &&
+          prematureEndPos >= 0 &&
+          Math.abs(cur - prematureEndPos) < 15;
+        if (
+          !sameShortEnd &&
+          !(guardKey === prematureEndKey && prematureEndRetries >= 2)
+        ) {
+          if (guardKey !== prematureEndKey) {
+            prematureEndRetries = 0;
+          }
+          prematureEndKey = guardKey;
+          prematureEndPos = cur;
+          prematureEndRetries++;
+          console.warn(
+            "[vod] onended prematuro a los " +
+              Math.round(cur) +
+              "s de " +
+              Math.round(dur) +
+              "s. Reconectando capítulo actual..."
+          );
+          if (cur > 3) {
+            X.resumePosition = Math.floor(cur);
+          }
+          jr("Reconectando vídeo…");
+          sr();
+          return;
         }
-        jr("Reconectando vídeo…");
-        sr();
-        return;
+        console.warn(
+          "[vod] el capítulo volvió a terminar en el mismo punto; es el final real, se avanza"
+        );
       }
       var t =
         String(e.id || "") + "|" + String((X.playerEpisode && X.playerEpisode.id) || "");
