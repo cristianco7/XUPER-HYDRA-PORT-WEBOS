@@ -378,6 +378,13 @@ test("hero selection prefers the portal's new-release row over a themed first ro
     Array.from(picked).map((item) => item.title),
     ["Haz Que Regrese", "The Running Man", "F1® La película", "Guasón", "Venom"]
   );
+  // Kids and anime keep their own curated row: the portal's 2026 row mixes
+  // titles that do not belong to those sections.
+  const kept = vm.runInNewContext(
+    "selectHeroItems(items, 6, { preferNewReleases: false })",
+    { ...context, items }
+  );
+  assert.deepEqual(Array.from(kept).map((item) => item.title).slice(0, 2), ["Venom", "Guasón"]);
 });
 
 test("hero carousel rotation only shows titles that are not already on screen", () => {

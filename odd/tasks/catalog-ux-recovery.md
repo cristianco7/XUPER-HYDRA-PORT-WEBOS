@@ -39,6 +39,11 @@ Authorized scope: user reported that the six featured titles are old compared wi
 Acceptance: with the real catalog the banner shows the "2026 Peliculas teatrales" titles; a themed row 0 no longer wins over a new-release row; the "Novedades 2026" rail renders; previously visible rails remain.
 Checks: Node regression tests, guarded catalog-only browser verification, IPK build and manifest/hash verification.
 
+### S8 — The same criterion across every section
+Authorized scope: user asked whether the change applies to series, kids, anime, novelas and destacados as well. Confirm and extend: the shared fixes (item keeps its first row, the 2026/novedad rail is hoisted, no hardcoded featured titles) apply to all six sections. The new-release row preference is scoped: active for DESTACADOS, PELÍCULA and SERIES; disabled for INFANTIL and ANIME, whose curated first row stays, because the portal's "2026" row mixes titles that do not belong to those sections.
+Acceptance: each of the six tabs renders a coherent hero; PELÍCULA shows the "2026 Peliculas teatrales" titles and the "Novedades 2026" rail; KIDS and ANIME keep their own row; no hardcoded titles anywhere.
+Checks: Node regression tests, guarded catalog-only browser verification of all six tabs, IPK build and manifest/hash verification.
+
 ## Tasks
 - T1 — S1 catalog status UI and retry lifecycle; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T2 — S2 focus treatment and DialogManager modal scopes; route: inline; status: complete; risk: none; commit: `a9a0a90`.
@@ -47,7 +52,8 @@ Checks: Node regression tests, guarded catalog-only browser verification, IPK bu
 - T5 — S5 catalog carousel visibility, poster prefetch, and tab label; route: inline; status: complete; risk: none; commit: `3e2b7c9`.
 - T6 — S5 hero banner rotates only unseen titles; route: inline; status: complete; risk: none; commit: `6ddad43`.
 - T7 — S6 hero banner follows the portal's first curated column; route: inline; status: complete; risk: none; commit: `e2dd6b9` (superseded by T8).
-- T8 — S7 hero banner uses the portal's new-release row and the catalog keeps the first row per item; route: inline; status: complete; risk: none; commit: pending.
+- T8 — S7 hero banner uses the portal's new-release row and the catalog keeps the first row per item; route: inline; status: complete; risk: none; commit: `d0e8b8c` (superseded by T9).
+- T9 — S8 apply the criterion to every section (movies, series, kids, anime, novelas); route: inline; status: complete; risk: none; commit: pending.
 
 ## Log
 ### L1 — Original user request
@@ -166,4 +172,14 @@ Checks: Node regression tests, guarded catalog-only browser verification, IPK bu
 - Guarded preview (no playback/live requests): banner = Drácula, The Unholy Trinity, The Running Man, Puñales 3, Los ilusionistas 3, Sisu (rotation showed Chainsaw Man, Tron: Ares, F1). Rails now read Ciudad de los villanos, liquidación del deseo, Estrenos en cartelera, Novedades 2026, Películas TOP 15, Netflix, Disney, La apariencia no lo es todo, Rey de los luchadores, Tráiler, HBO, Prime Video, Apple TV+. "Novedades 2026" reports 21 items in the catalog.
 - IPK 3.1.94: 22.803.946 bytes, SHA256 C75E9F0343F41AFFF6F535821721D9DEAC8F8D27E669CED731E09468C66D6EF1, versions and cache keys 3.1.94, 24 commands public:false, ffmpeg 0755.
 - Risk: none (catalog grouping and hero selection only, inside the authorized carousel zone).
+
+### L13 — Same criterion across series, kids, anime, novelas and destacados (T9)
+- User question: "eso haces con todo con series kid anime novela destacados o no".
+- Confirmed: all six tabs share the same builders (`ha(root)` + `selectHeroItems` + `ya`), so the item-row ownership fix, the 2026 rail hoist and the removal of hardcoded titles apply to every section.
+- Found a section-specific defect: the new-release preference also ran for KIDS and ANIME, and the portal's "2026" row mixes non-anime and non-kids titles. ANIME led with "Dasher: La cierva que cambió la Navidad" and "Hola, Duggee y el club de las ardillas T1".
+- Fix: `selectHeroItems(items, count, opts)` gains `preferNewReleases`; KIDS and ANIME pass `false` and keep their curated first row. PELÍCULA, SERIES, DESTACADOS and NOVELAS keep the release-row preference.
+- Verified all six tabs in the guarded preview: PELÍCULA = Haz Que Regrese / The Unholy Trinity / The Running Man / Puñales 3 / Los ilusionistas 3 / Sisu with a "Novedades 2026" rail; SERIES = 2026 series (Stick, Mistletoe Murders, Un Chef De Otro Nivel); KIDS = Bebefinn, Dbillions, Robot salvaje, Flow; ANIME = Chainsaw Man, One Piece, Naruto, Black Clover with a "Novedades 2026" rail; NOVELAS = La Promesa, Diomedes, Temporada de amor.
+- Known portal data issue, not ours: "Hola, Duggee y el club de las ardillas T1" arrives from the portal's "2026" row with `category: "anime"`, so it qualifies for the anime tab.
+- IPK 3.1.95: 22.803.980 bytes, SHA256 352A2279226BB1E984FBACA11D930772D59FF8981378D638CC4EC149E02389A7, versions and cache keys 3.1.95, 24 commands public:false, ffmpeg 0755.
+- Risk: none (hero selection only).
 

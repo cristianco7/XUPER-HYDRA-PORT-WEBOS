@@ -1,10 +1,10 @@
 {
-  "version": "3.1.94",
+  "version": "3.1.95",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.94/com.webosflux.xuptertv.fidelity_3.1.94_all.ipk",
-  "sha256": "C75E9F0343F41AFFF6F535821721D9DEAC8F8D27E669CED731E09468C66D6EF1",
-  "changelog": "v3.1.94: El banner de destacados ahora toma la fila de estrenos 2026 del portal (Haz Que Regrese, The Running Man, Puñales por la espalda 3, F1, Chainsaw Man, Tron: Ares) en vez de la primera fila, que hoy es la colección temática Ciudad de los villanos con títulos viejos. Si el portal no trae fila de estrenos, usa la primera como antes. Además vuelve la sección Novedades 2026: cuando una película aparecía en dos filas, la app se quedaba solo con la última y la fila 2026 se vaciaba; ahora conserva la primera aparición, así que Novedades 2026, Tráiler, HBO, Prime Video y Apple TV+ se muestran completas. Se quitaron los cuatro títulos fijos que congelaban el banner. Mantiene lo de 3.1.92: el banner no repite las tarjetas de abajo. Sigue incluyendo lo de 3.1.91 (aviso de carga, diez carátulas por fila, tarjetas con título, pestaña PELÍCULA) y lo de 3.1.90 (feedback de catálogo con reintento, foco unificado, DialogManager, tipografía en 720p, cache keys, TV en vivo con último canal, recientes e infobar, y badge de Modo Fluido).",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.95/com.webosflux.xuptertv.fidelity_3.1.95_all.ipk",
+  "sha256": "352A2279226BB1E984FBACA11D930772D59FF8981378D638CC4EC149E02389A7",
+  "changelog": "v3.1.95: El criterio del banner y de las filas ahora vale para todas las secciones, con un ajuste por sección. PELÍCULA y SERIES toman la fila de estrenos del portal; INFANTIL, ANIME y NOVELAS se quedan con su propia fila curada, porque la fila 2026 del portal mezcla títulos que no son de esas secciones. Además vuelve la sección Novedades 2026 cuando el portal la trae: al aparecer una película en dos filas, la app se quedaba solo con la última y la fila 2026 se vaciaba; ahora conserva la primera aparición, así que Novedades 2026, Tráiler, HBO, Prime Video y Apple TV+ se muestran completas. Se quitaron los cuatro títulos fijos que congelaban el banner. Mantiene lo de 3.1.92: el banner no repite las tarjetas de abajo. Sigue incluyendo lo de 3.1.91 (aviso de carga, diez carátulas por fila, tarjetas con título, pestaña PELÍCULA) y lo de 3.1.90 (feedback de catálogo con reintento, foco unificado, DialogManager, tipografía en 720p, cache keys, TV en vivo con último canal, recientes e infobar, y badge de Modo Fluido).",
   "releaseDate": "2026-12-01",
-  "releasedAt": "2026-12-02T05:32:00Z"
+  "releasedAt": "2026-12-02T05:37:27Z"
 }

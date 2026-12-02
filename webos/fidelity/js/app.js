@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.94";
+  var APP_VERSION = "3.1.95";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -2773,7 +2773,7 @@
     s = s.replace(/[^a-z0-9]+/g, " ").trim();
     return s;
   }
-  function selectHeroItems(items, count) {
+  function selectHeroItems(items, count, opts) {
     count = count || 6;
     if (!items || !items.length) return [];
     var valid = [];
@@ -2799,12 +2799,18 @@
       var rname = String(valid[ri].row || "").trim().toLowerCase();
       if (rname && rowOrder.indexOf(rname) === -1) rowOrder.push(rname);
     }
-    for (var rh = 0; rh < rowOrder.length; rh++) {
-      if (/estreno|teatral|cartelera|novedad|^2026$|^2025$/.test(rowOrder[rh])) {
-        heroRow = rowOrder[rh];
-        break;
+    /* En series y películas la fila de estrenos del portal es la correcta.
+       En infantil y anime no: la fila "2026" del portal trae títulos que no
+       son de esa sección (un especial de Navidad, canciones infantiles), así
+       que esas dos secciones se quedan con su propia fila curada. */
+    var preferNew = !(opts && opts.preferNewReleases === false);
+    if (preferNew)
+      for (var rh = 0; rh < rowOrder.length; rh++) {
+        if (/estreno|teatral|cartelera|novedad|^2026$|^2025$/.test(rowOrder[rh])) {
+          heroRow = rowOrder[rh];
+          break;
+        }
       }
-    }
 
     var curated = [];
     var others = [];
@@ -3121,7 +3127,7 @@
     },
     function (e) {
       var t = ha("infantil"),
-        heroPool = selectHeroItems(t, 10),
+        heroPool = selectHeroItems(t, 10, { preferNewReleases: false }),
         a = heroPool.slice(0, 6),
         i = !(!a[0] || !a[0]._portal);
       fa(e, a, { titles: i, dots: i ? 3 : 2, shade: i, pool: heroPool });
@@ -3139,7 +3145,7 @@
     },
     function (e) {
       var t = ha("anime"),
-        heroPool = selectHeroItems(t, 10),
+        heroPool = selectHeroItems(t, 10, { preferNewReleases: false }),
         a = heroPool.slice(0, 6),
         i = !(!a[0] || !a[0]._portal);
       fa(e, a, { titles: i, dots: i ? 3 : 2, shade: i, pool: heroPool });
