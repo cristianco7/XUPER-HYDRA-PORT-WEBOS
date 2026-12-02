@@ -39,6 +39,7 @@ function fakeElement() {
     },
     querySelector() { return this.mark; },
     setAttribute(name, value) { this.attributes[name] = value; },
+    getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null; },
     addEventListener(name, callback) { this.listeners[name] = callback; },
   };
 }
@@ -59,14 +60,18 @@ function fakeDomElement(parent, focusable) {
   };
   node.querySelectorAll = function (selector) {
     const found = [];
+    const className = selector.charAt(0) === "." ? selector.slice(1) : "";
     function walk(current) {
       for (const child of current.children) {
-        if (selector === ".focusable" && child.classList.contains("focusable")) found.push(child);
+        if (className && child.classList.contains(className)) found.push(child);
         walk(child);
       }
     }
     walk(this);
     return found;
+  };
+  node.querySelector = function (selector) {
+    return this.querySelectorAll(selector)[0] || null;
   };
   return node;
 }
@@ -228,6 +233,78 @@ test("catalog feedback renderer distinguishes pending, failed, retried, success,
   assert.equal(title.textContent, "El catálogo está vacío");
   assert.equal(mark.classList.contains("is-empty"), true);
   assert.equal(retry.style.display, "inline-flex");
+});
+
+test("catalog feedback hides after data loads and stays hidden unless visible state is set", () => {
+  const baseRule = cleanCss.match(/\.catalog-feedback\s*\{([^}]+)\}/);
+  const visibleRule = cleanCss.match(/\.catalog-feedback\.is-visible\s*\{([^}]+)\}/);
+  assert.ok(baseRule, "missing base catalog feedback rule");
+  assert.ok(visibleRule, "missing visible catalog feedback rule");
+  assert.match(baseRule[1], /display:\s*none\s*!important/);
+  assert.doesNotMatch(baseRule[1], /display:\s*(?:-webkit-box|-webkit-flex|flex)\s*!important/);
+  assert.match(visibleRule[1], /display:\s*(?:-webkit-box|-webkit-flex|flex)\s*!important/);
+});
+
+test("gold catalog cards show the title when poster data is missing or fails", () => {
+  const context = {
+    e(tag, classes, text) {
+      const node = fakeDomElement(null, false);
+      node.tagName = tag;
+      node.className = classes || "";
+      node.textContent = text || "";
+      for (const name of String(classes || "").split(/\s+/)) {
+        if (name) node.classList.add(name);
+      }
+      return node;
+    },
+    i(node) { return node; },
+    ba() {},
+  };
+  vm.runInNewContext(
+    functionBody(app, "function addGoldPosterFallback(", "/* Señales DirecTV/DSports"),
+    context
+  );
+  const missing = vm.runInNewContext('xt({title:"Missing poster"},0,0,244,360,{gold:true})', context);
+  assert.equal(missing.classList.contains("is-no-poster"), true);
+  assert.equal(missing.getAttribute("aria-label"), "Missing poster");
+  assert.equal(missing.querySelector(".p-fallback-label").textContent, "Imagen no disponible");
+  assert.equal(missing.querySelector(".p-title").textContent, "Missing poster");
+  assert.equal(missing.querySelector(".p-img"), null);
+
+  const available = vm.runInNewContext('xt({title:"Poster exists",poster:"https://images.example/poster.jpg"},0,0,244,360,{gold:true})', context);
+  assert.equal(available.querySelector(".p-img").getAttribute("data-poster-src"), "https://images.example/poster.jpg");
+  assert.equal(available.querySelector(".p-fallback"), null);
+
+  const broken = vm.runInNewContext('xt({title:"Broken poster",poster:"https://images.example/broken.jpg"},0,0,244,360,{gold:true})', context);
+  const image = broken.querySelector(".p-img");
+  image.src = "https://images.example/broken.jpg";
+  image.onerror.call(image);
+  assert.equal(image.src, "http://images.example/broken.jpg");
+  image.onerror.call(image);
+  assert.equal(broken.querySelector(".p-title").textContent, "Broken poster");
+  assert.equal(broken.classList.contains("is-no-poster"), true);
+});
+
+test("catalog rails prefetch two screens of posters so the whole row shows artwork", () => {
+  const context = { console };
+  vm.runInNewContext(
+    functionBody(app, "function railImageWindow(", "function xt("),
+    context
+  );
+  const window1280 = vm.runInNewContext("railImageWindow(1280)", context);
+  // 10 cards at a 264px pitch end at 2640px; two 1280px screens cover the row.
+  assert.ok(window1280 >= 2640, `prefetch window ${window1280} does not cover a ten-card rail`);
+  // A card one screen ahead (1056px) must load, and must not be evicted.
+  assert.equal(vm.runInNewContext("shouldPrefetchRailImage(1056, 0, 1280)", context), true);
+  assert.equal(vm.runInNewContext("shouldEvictRailImage(1056, 0, 1280)", context), false);
+  // A card far behind the scrolled rail keeps its image evicted for memory safety.
+  assert.equal(vm.runInNewContext("shouldPrefetchRailImage(0, 4000, 1280)", context), false);
+  assert.equal(vm.runInNewContext("shouldEvictRailImage(0, 4000, 1280)", context), true);
+});
+
+test("catalog nav labels keep singular accented names matching their sections", () => {
+  assert.ok(/"PELÍCULA"/.test(app), "movies tab label must read PELÍCULA");
+  assert.equal(/"PELICULA"/.test(app), false, "movies tab label must not be PELICULA");
 });
 
 test("DialogManager is the only focus-scope owner for player episode/category dialogs", () => {

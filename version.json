@@ -1,10 +1,10 @@
 {
-  "version": "3.1.90",
+  "version": "3.1.91",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.90/com.webosflux.xuptertv.fidelity_3.1.90_all.ipk",
-  "sha256": "F8394F37A34969604CC57D3A2F992F221FDDD17C9E64AE2176A4BDB2A4FFD2D5",
-  "changelog": "v3.1.90: El home informa cuando el catálogo está cargando o falló y permite reintentar sin reiniciar. Se unificó el foco de los botones tipo píldora y DialogManager controla el foco de los modales de episodios y categorías. En interfaces compactas (720p o modo HD) se aumenta la tipografía pequeña para mantener 16 px efectivos y se amplían los controles afectados. Se actualizaron los cache keys CSS/JS. También incluye los cambios pendientes de TV en vivo: último canal, recientes e infobar; y el badge de Modo Fluido en VOD.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.91/com.webosflux.xuptertv.fidelity_3.1.91_all.ipk",
+  "sha256": "9E5BD6D06B55C85A74E33DEE242AB92FC68AB2094E0E2569BFD91A109B4CB4D9",
+  "changelog": "v3.1.91: Corrige el carrusel del catálogo. El aviso de carga ya no queda superpuesto sobre los rieles cuando el catálogo terminó de cargar. Cada fila carga sus diez carátulas en lugar de mostrar placeholders repetidos, y las tarjetas sin imagen muestran el título del contenido. La pestaña de películas ahora dice PELÍCULA. Mantiene lo de 3.1.90: feedback de catálogo con reintento, foco unificado, DialogManager en los modales, tipografía legible en 720p, cache keys actualizadas, TV en vivo con último canal, recientes e infobar, y el badge de Modo Fluido en VOD.",
   "releaseDate": "2026-12-01",
-  "releasedAt": "2026-12-01T23:12:16Z"
+  "releasedAt": "2026-12-02T04:38:56Z"
 }

@@ -6628,9 +6628,6 @@ body.is-focused {
   width: 760px !important;
   min-height: 132px !important;
   padding: 22px 26px !important;
-  display: -webkit-box !important;
-  display: -webkit-flex !important;
-  display: flex !important;
   -webkit-box-align: center !important;
   -webkit-align-items: center !important;
   align-items: center !important;
@@ -6806,5 +6803,59 @@ body.is-focused {
 #app.is-small-ui .history-rail-card .history-rail-badge {
   min-height: 34px !important;
   box-sizing: border-box !important;
+}
+
+/* Golden poster cards stay useful when the catalog has no artwork or the image
+   URL fails: show the title and an explicit fallback instead of a blank logo. */
+.poster.gold.is-no-poster {
+  background: -webkit-linear-gradient(145deg, #303744 0%, #171a20 100%) !important;
+  background: linear-gradient(145deg, #303744 0%, #171a20 100%) !important;
+}
+.poster.gold.is-no-poster .p-img {
+  display: none !important;
+}
+.poster.gold.is-no-poster .p-fallback {
+  position: absolute !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  display: block !important;
+}
+.poster.gold.is-no-poster .p-fallback-label {
+  position: absolute !important;
+  top: 24px !important;
+  left: 14px !important;
+  right: 14px !important;
+  color: #cbd5e1 !important;
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  letter-spacing: 1.2px !important;
+  text-align: center !important;
+  text-transform: uppercase !important;
+}
+.poster.gold.is-no-poster .p-fallback .p-shade {
+  height: 160px !important;
+}
+.poster.gold.is-no-poster .p-fallback .p-title {
+  display: block !important;
+  bottom: 16px !important;
+  padding: 0 16px !important;
+  font-size: 23px !important;
+  line-height: 29px !important;
+  text-align: center !important;
+  white-space: normal !important;
+  max-height: 70px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#app.is-small-ui .poster.gold.is-no-poster .p-fallback-label {
+  font-size: 20px !important;
+  line-height: 26px !important;
+}
+#app.is-small-ui .poster.gold.is-no-poster .p-fallback .p-title {
+  font-size: 24px !important;
+  line-height: 30px !important;
+  max-height: 72px !important;
 }
 

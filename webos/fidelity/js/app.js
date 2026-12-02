@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.90";
+  var APP_VERSION = "3.1.91";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -1130,7 +1130,7 @@
     z = [
       { label: "TV", page: 0, icon: "tv" },
       { label: "DESTACADOS", page: 1, icon: "thumb" },
-      { label: "PELICULA", page: 2, icon: "film" },
+      { label: "PELÍCULA", page: 2, icon: "film" },
       { label: "SERIES", page: 3, icon: "strip" },
       { label: "KIDS", page: 4, icon: "kids" },
       { label: "ANIME", page: 5, icon: "anime" },
@@ -3523,10 +3523,10 @@
               var pImg = pImgs[pIdx];
               var card = pImg.parentElement;
               var pLeft = (card && card.offsetLeft) || 0;
-              // Comprobación horizontal rápida
-              if (pLeft + 264 >= rScroll - 80 && pLeft <= rScroll + tWin + 120) {
+              // Comprobación horizontal con prefetch de dos pantallas
+              if (shouldPrefetchRailImage(pLeft, rScroll, tWin)) {
                 loadImg(pImg);
-              } else if (pLeft + 264 < rScroll - 400 || pLeft > rScroll + tWin + 500) {
+              } else if (shouldEvictRailImage(pLeft, rScroll, tWin)) {
                 evictImg(pImg);
               }
             }
@@ -3582,6 +3582,44 @@
     }
     return !1;
   }
+  /* Los rieles muestran hasta 10 tarjetas (MAX_RAIL). El recorte horizontal
+     original cargaba solo una pantalla, así que la mitad derecha de la fila
+     se veía con el mismo placeholder genérico. Se prefetchan dos pantallas
+     (la fila completa) y se conserva el desalojo en los rieles lejanos para
+     no perder la protección de memoria de las TVs antiguas. */
+  function railImageWindow(viewportWidth) {
+    var width = viewportWidth > 0 ? viewportWidth : 1280;
+    return width * 2 + 200;
+  }
+  function shouldPrefetchRailImage(cardLeft, railScroll, viewportWidth) {
+    var left = cardLeft || 0;
+    var scroll = railScroll || 0;
+    return (
+      left + 264 >= scroll - 80 &&
+      left <= scroll + railImageWindow(viewportWidth)
+    );
+  }
+  function shouldEvictRailImage(cardLeft, railScroll, viewportWidth) {
+    var left = cardLeft || 0;
+    var scroll = railScroll || 0;
+    return (
+      left + 264 < scroll - 400 ||
+      left > scroll + railImageWindow(viewportWidth) + 400
+    );
+  }
+  function addGoldPosterFallback(card, item) {
+    if (!card || card.querySelector(".p-fallback")) return;
+    var title = String(
+      (item && (item.title || item.name || item.alias)) || "Contenido"
+    );
+    card.classList.add("is-no-poster");
+    card.setAttribute("aria-label", title);
+    var fallback = e("div", "p-fallback");
+    fallback.appendChild(e("div", "p-shade"));
+    fallback.appendChild(e("div", "p-fallback-label", "Imagen no disponible"));
+    fallback.appendChild(e("div", "p-title", title));
+    card.appendChild(fallback);
+  }
   function xt(t, a, n, r, o, s) {
     var l = e(
       "div",
@@ -3589,7 +3627,8 @@
       ((s = s || {}).gold ? " gold" : "") +
       (s.type3 ? " type3" : "")
     );
-    if ((i(l, a, n, r, o), t.poster)) {
+    i(l, a, n, r, o);
+    if (t && t.poster) {
       var d = e("img", "p-img");
       (d.setAttribute("data-poster-src", t.poster),
         (d.onerror = function () {
@@ -3603,9 +3642,14 @@
               void (this.src = this.src.replace("https://", "http://"))
             );
           this.style.display = "none";
-          if (l) l.classList.add("is-img-error");
+          if (l) {
+            l.classList.add("is-img-error");
+            s.gold && addGoldPosterFallback(l, t);
+          }
         }),
         l.appendChild(d));
+    } else if (s.gold) {
+      addGoldPosterFallback(l, t);
     }
     return (
       s.gold ||

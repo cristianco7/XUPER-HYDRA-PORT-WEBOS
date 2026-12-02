@@ -24,11 +24,17 @@ Authorized scope: update the CSS and JavaScript `?v=` values in `webos/fidelity/
 Acceptance: all local stylesheet/script query versions match the release version; built IPK contains those cache keys and the matching app/service metadata.
 Checks: automated source assertions, IPK build, manifest/hash checks, and executable-bit check for service `ffmpeg`.
 
+### S5 — Catalog carousel visibility, poster prefetch, and tab label
+Authorized scope: user said “modificar carrusel”. Fix only the observed catalog carousel defects: (a) the loading panel must be hidden once the catalog resolves, so it never covers a rail; (b) every poster in a visible ten-card rail loads its artwork instead of showing the identical branded placeholder, without removing the memory eviction of far rails; (c) the movies navigation tab reads “PELÍCULA”, matching the accented section headings. Gold cards with no poster URL or a broken poster must show the title instead of a blank card.
+Acceptance: `.catalog-feedback` computes `display:none` unless `is-visible` is set; the rail image window covers a full ten-card rail at 1280 and wider while far rails are still evicted; the nav label is accented; a gold card without usable artwork carries `is-no-poster`, its title, and an explicit “Imagen no disponible” label.
+Checks: Node regression tests plus guarded catalog-only browser verification; no playback, live, or service files touched.
+
 ## Tasks
 - T1 — S1 catalog status UI and retry lifecycle; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T2 — S2 focus treatment and DialogManager modal scopes; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T3 — S3 responsive typography and 720p verification; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T4 — S4 versioned cache keys and final IPK verification; route: inline; status: complete; risk: item 5 (release asset/version metadata); commit: `a9a0a90`.
+- T5 — S5 catalog carousel visibility, poster prefetch, and tab label; route: inline; status: complete; risk: none; commit: pending.
 
 ## Log
 ### L1 — Original user request
@@ -99,3 +105,18 @@ Checks: automated source assertions, IPK build, manifest/hash checks, and execut
 
 ### L6 — Local commit
 - `a9a0a90` (`feat(ui): add catalog recovery and readable TV controls`) contains T1–T4. It is local to `feature/catalog-ux-recovery`; no push, PR, tag, or Release was created.
+
+### L7 — Catalog carousel review (read-only) and authorization
+- Reviewed the real Catalog → Películas view with the user's configured session and a catalog-only guard (live channels, resolveLive, media/HLS and HTML media playback blocked). No playback requests were issued; tab and server were closed afterwards.
+- Observed: `.catalog-feedback` stayed visible over the second rail with 603 titles loaded (`loading=false`, `error=null`) because the same rule declared `display:none!important` and later `display:flex!important`; six of ten posters in the first rail rendered the identical Xuper placeholder; the nav read `PELICULA` while the section read `PELÍCULAS`.
+- Root cause of the placeholder row: horizontal culling in the rail loader loaded only one viewport of posters (`pLeft <= rScroll + tWin + 120`), so half of every ten-card rail stayed on the branded placeholder until it scrolled into view.
+- User authorized the protected zone explicitly with “modificar carrusel”.
+
+### L8 — T5 verification
+- RED observed before implementation: the new rail-prefetch and nav-label tests failed (`Missing function railImageWindow(`, `movies tab label must read PELÍCULA`), and the catalog-feedback CSS test failed on the duplicate `display:flex!important`.
+- GREEN: `node --check webos/fidelity/js/app.js`; `node --test tests/ui-regression.test.js` → 14 passed, 0 failed.
+- Guarded browser re-check at 800×482: feedback computes `display:none` with `is-visible` absent, nav reads `PELÍCULA`, and 7 of 10 first-rail posters load (two prefetch screens = 1800px at that width); the remaining cards load when focus scrolls the rail. No `resolveLive`, `/media/`, or `/hls/` requests were made.
+- Physical TV rendering of the prefetch window (1280 and 1920 wide) remains for device confirmation.
+
+### L9 — Risk
+- Risk: none for the CSS cascade and nav label; the prefetch widens the existing image window only and keeps eviction for far rails, so the memory guard of slow TVs is preserved.
