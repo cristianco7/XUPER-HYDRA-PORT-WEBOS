@@ -34,6 +34,11 @@ Authorized scope: user asked to copy how WiwyXuper picks its featured titles and
 Acceptance: with the real catalog the six bento titles match the portal's first column in order; a curated-row title always outranks a higher-rated title from another row; rotation still excludes titles already displayed; no occurrence of the four hardcoded titles remains in the built `app.js`.
 Checks: Node regression tests, guarded catalog-only browser verification of banner order and rotation samples, IPK build and manifest/hash verification.
 
+### S7 — Banner from the portal's new-release row, and the 2026 rail survives
+Authorized scope: user reported that the six featured titles are old compared with WiwyXuper and that a 2026 section is missing. Change `selectHeroItems` to prefer the portal's estreno/teatral/cartelera/novedad/2026 row (falling back to row 0), and fix the catalog merge so an item keeps the first row it appeared in instead of being moved to the last duplicate. Keep the "Novedades 2026" rail visible without removing any rail already shown. Do not touch playback, live TV, the proxy, or the service.
+Acceptance: with the real catalog the banner shows the "2026 Peliculas teatrales" titles; a themed row 0 no longer wins over a new-release row; the "Novedades 2026" rail renders; previously visible rails remain.
+Checks: Node regression tests, guarded catalog-only browser verification, IPK build and manifest/hash verification.
+
 ## Tasks
 - T1 — S1 catalog status UI and retry lifecycle; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T2 — S2 focus treatment and DialogManager modal scopes; route: inline; status: complete; risk: none; commit: `a9a0a90`.
@@ -41,7 +46,8 @@ Checks: Node regression tests, guarded catalog-only browser verification of bann
 - T4 — S4 versioned cache keys and final IPK verification; route: inline; status: complete; risk: item 5 (release asset/version metadata); commit: `a9a0a90`.
 - T5 — S5 catalog carousel visibility, poster prefetch, and tab label; route: inline; status: complete; risk: none; commit: `3e2b7c9`.
 - T6 — S5 hero banner rotates only unseen titles; route: inline; status: complete; risk: none; commit: `6ddad43`.
-- T7 — S6 hero banner follows the portal's first curated column; route: inline; status: complete; risk: none; commit: pending.
+- T7 — S6 hero banner follows the portal's first curated column; route: inline; status: complete; risk: none; commit: `e2dd6b9` (superseded by T8).
+- T8 — S7 hero banner uses the portal's new-release row and the catalog keeps the first row per item; route: inline; status: complete; risk: none; commit: pending.
 
 ## Log
 ### L1 — Original user request
@@ -148,4 +154,16 @@ Checks: Node regression tests, guarded catalog-only browser verification of bann
 - IPK 3.1.93: 22.803.732 bytes, SHA256 10CD4E4A90B808E94D6B392C51B5F0648F8F1C7D14E8454DDAD281A9E39A2AB6, versions 3.1.93, cache keys 3.1.93, 24 commands public:false, ffmpeg 0755, and zero occurrences of the four hardcoded titles.
 - Not pursued: switching to WiwyXuper's portal. Its domains are not in the APK (assets/domain_test.json is an "xx" template, fetched at runtime) and forcing portalCode in the getNextColumns body returns identical masnew data, so it cannot be done by parameter.
 - Risk: none (hero selection only, inside the authorized carousel zone).
+
+### L12 — Banner from the new-release row, and the missing 2026 rail (T8)
+- User feedback: "esas peliculas que colocaste en las 6 son viejisimas y las de wiwyxuper no... falta una seccion abajo tambien de 2026".
+- Root cause 1: `getNextColumns(masnew_featured)` row 0 is not new releases; it is the themed collection "Ciudad de los villanos" (Venom 2018, Guasón 2019, Cruella 2021, Batman 2008). The real new releases are in row "2026 Peliculas teatrales" (Haz Que Regrese, The Running Man, Puñales 3, F1, Chainsaw Man, Tron: Ares). Wiwy only looks current because its portal puts new releases first.
+- Root cause 2: the portal's "2026" row carries 10 movies, but `O()` merged duplicate ids by overwriting `row`, so an item that also appeared in a later row (Tráiler, HBO, Prime…) left its original row. The "2026" rail was left with 3 items, then 2 after the movie-tab filter, and was dropped to the fallback list.
+- Fix 1: `selectHeroItems` looks for the first row matching estreno/teatral/cartelera/novedad/2026 and uses it in portal order; row 0 is the fallback.
+- Fix 2: `O()` no longer overwrites `row` when merging duplicates, so the first row an item appeared in owns it and other fields still fill in.
+- Fix 3: the "2026"/novedad rows are hoisted after the first three editorial rows and `maxRails` went from 12 to 13 so none of the previously visible rails is lost.
+- RED first: the new merge test and the new banner test failed before the change; GREEN: `node --check` OK and `node --test` → 18 passed.
+- Guarded preview (no playback/live requests): banner = Drácula, The Unholy Trinity, The Running Man, Puñales 3, Los ilusionistas 3, Sisu (rotation showed Chainsaw Man, Tron: Ares, F1). Rails now read Ciudad de los villanos, liquidación del deseo, Estrenos en cartelera, Novedades 2026, Películas TOP 15, Netflix, Disney, La apariencia no lo es todo, Rey de los luchadores, Tráiler, HBO, Prime Video, Apple TV+. "Novedades 2026" reports 21 items in the catalog.
+- IPK 3.1.94: 22.803.946 bytes, SHA256 C75E9F0343F41AFFF6F535821721D9DEAC8F8D27E669CED731E09468C66D6EF1, versions and cache keys 3.1.94, 24 commands public:false, ffmpeg 0755.
+- Risk: none (catalog grouping and hero selection only, inside the authorized carousel zone).
 

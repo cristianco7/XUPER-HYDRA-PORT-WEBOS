@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.93";
+  var APP_VERSION = "3.1.94";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -816,6 +816,7 @@
           var r = t[n];
           for (var o in e)
             Object.prototype.hasOwnProperty.call(e, o) &&
+              "row" !== o &&
               "" !== e[o] &&
               "—" !== e[o] &&
               null !== e[o] &&
@@ -2784,21 +2785,33 @@
     }
     if (!valid.length) valid = items.slice();
 
-    /* El banner sigue la curaduría del portal. La primera fila que entrega
-       getNextColumns (row 0) es la fila destacada, y el orden de sus títulos
-       es el que ve el espectador. Antes se sumaban +1050/+1020 a cuatro
-       títulos fijos (La Odisea, Contra el huracán...), y eso pisaba la
-       rotación real: el portal ya había movido La Odisea a "Películas TOP15"
-       y el banner la seguía mostrando primera. Sin esos extras, cuando el
-       portal cambia su fila destacada el banner cambia solo. */
+    /* El banner sigue la curaduría del portal, pero no cualquier fila: la
+       fila 0 de hoy es "Ciudad de los villanos", una colección temática con
+       títulos viejos (Venom 2018, Guasón 2019, Cruella 2021). Los estrenos
+       reales del portal viven en la fila "2026 Peliculas teatrales". Por eso
+       se busca primero la fila de estrenos/novedades del año y solo si no
+       hay se usa la fila 0. Sigue siendo orden del portal: cuando el portal
+       reordene esa fila, el banner rota solo. */
     var row0 = (valid[0] && valid[0].row) ? String(valid[0].row).toLowerCase() : "";
+    var heroRow = row0;
+    var rowOrder = [];
+    for (var ri = 0; ri < valid.length; ri++) {
+      var rname = String(valid[ri].row || "").trim().toLowerCase();
+      if (rname && rowOrder.indexOf(rname) === -1) rowOrder.push(rname);
+    }
+    for (var rh = 0; rh < rowOrder.length; rh++) {
+      if (/estreno|teatral|cartelera|novedad|^2026$|^2025$/.test(rowOrder[rh])) {
+        heroRow = rowOrder[rh];
+        break;
+      }
+    }
 
     var curated = [];
     var others = [];
     for (var j = 0; j < valid.length; j++) {
       var itm = valid[j];
       var row = String(itm.row || "").toLowerCase();
-      if (row0 && row === row0) {
+      if (heroRow && row === heroRow) {
         curated.push(itm);
         continue;
       }
@@ -6477,6 +6490,20 @@
         g[C].push(b);
       }
     }
+    /* El portal publica una fila "2026" (se muestra como "Novedades 2026"),
+       pero el home se llenaba antes con filas editoriales y la cortaba el
+       tope de rieles, así que nunca se dibujaba. Se adelanta para que siempre
+       entre, sin quitar ninguna fila que ya se veía. */
+    var yearRows = [];
+    var otherRows = [];
+    for (var yi = 0; yi < y.length; yi++) {
+      if (/^2026$/i.test(String(y[yi]).trim()) || /novedad/i.test(String(y[yi]))) yearRows.push(y[yi]);
+      else otherRows.push(y[yi]);
+    }
+    if (yearRows.length && otherRows.length > 3) {
+      y = otherRows.slice(0, 3).concat(yearRows, otherRows.slice(3));
+    }
+
     var w = {
       "2026 Peliculas teatrales": "Estrenos en cartelera",
       2026: "Novedades 2026",
@@ -6566,7 +6593,7 @@
       u = ga(e, popItems, u, i.popularTitle, sectionInfoFor(i.popularTitle, ""), sectionCtx, i.popularTitle);
     }
 
-    var maxRails = 12;
+    var maxRails = 13;
     var railsCount = 0;
     var fallbackList = [];
     for (s = 0; s < y.length && railsCount < maxRails; s++) {

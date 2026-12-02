@@ -1,10 +1,10 @@
 {
-  "version": "3.1.93",
+  "version": "3.1.94",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.93/com.webosflux.xuptertv.fidelity_3.1.93_all.ipk",
-  "sha256": "10CD4E4A90B808E94D6B392C51B5F0648F8F1C7D14E8454DDAD281A9E39A2AB6",
-  "changelog": "v3.1.93: El banner de destacados ahora sigue la curaduría del portal en lugar de cuatro títulos fijos. Se quitaron los bonus de La Odisea, Contra el huracán, Palomas negras y Sacrificio de los elegidos, que le ganaban a la fila destacada del portal y la dejaban congelada: hoy la primera fila es Ciudad de los villanos y el banner la respeta, y rota sola cuando el portal cambia esa fila. Mantiene lo de 3.1.92: el banner no repite las películas de las seis tarjetas de abajo. Sigue incluyendo lo de 3.1.91: aviso de carga sin superponerse, cada fila carga sus diez carátulas, tarjetas sin imagen con título y pestaña PELÍCULA; y lo de 3.1.90: feedback de catálogo con reintento, foco unificado, DialogManager, tipografía legible en 720p, cache keys actualizadas, TV en vivo con último canal, recientes e infobar, y badge de Modo Fluido en VOD.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.94/com.webosflux.xuptertv.fidelity_3.1.94_all.ipk",
+  "sha256": "C75E9F0343F41AFFF6F535821721D9DEAC8F8D27E669CED731E09468C66D6EF1",
+  "changelog": "v3.1.94: El banner de destacados ahora toma la fila de estrenos 2026 del portal (Haz Que Regrese, The Running Man, Puñales por la espalda 3, F1, Chainsaw Man, Tron: Ares) en vez de la primera fila, que hoy es la colección temática Ciudad de los villanos con títulos viejos. Si el portal no trae fila de estrenos, usa la primera como antes. Además vuelve la sección Novedades 2026: cuando una película aparecía en dos filas, la app se quedaba solo con la última y la fila 2026 se vaciaba; ahora conserva la primera aparición, así que Novedades 2026, Tráiler, HBO, Prime Video y Apple TV+ se muestran completas. Se quitaron los cuatro títulos fijos que congelaban el banner. Mantiene lo de 3.1.92: el banner no repite las tarjetas de abajo. Sigue incluyendo lo de 3.1.91 (aviso de carga, diez carátulas por fila, tarjetas con título, pestaña PELÍCULA) y lo de 3.1.90 (feedback de catálogo con reintento, foco unificado, DialogManager, tipografía en 720p, cache keys, TV en vivo con último canal, recientes e infobar, y badge de Modo Fluido).",
   "releaseDate": "2026-12-01",
-  "releasedAt": "2026-12-02T05:18:37Z"
+  "releasedAt": "2026-12-02T05:32:00Z"
 }

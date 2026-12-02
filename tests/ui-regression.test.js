@@ -335,6 +335,51 @@ test("hero selection follows the portal's first column instead of hardcoded titl
   assert.deepEqual(Array.from(mixedPicked).map((item) => item.title), ["Filler", "La Odisea"]);
 });
 
+test("catalog merge keeps the first row an item appeared in", () => {
+  let captured = null;
+  const context = {
+    h: ["featured", "movies"],
+    L(items) { captured = items; },
+    M() { return []; },
+    Object,
+    String
+  };
+  vm.runInNewContext(
+    functionBody(app, "function O(", "function q()"),
+    context
+  );
+  context.O({
+    featured: [{ id: "A", title: "Clayface", row: "Novedades 2026" }],
+    movies: [{ id: "A", title: "Clayface", row: "Tráiler", score: "7" }]
+  });
+  assert.equal(captured.length, 1);
+  // The row comes from the first appearance, so the "2026" rail keeps its titles.
+  assert.equal(captured[0].row, "Novedades 2026");
+  // Other fields still fill in from later duplicates.
+  assert.equal(captured[0].score, "7");
+});
+
+test("hero selection prefers the portal's new-release row over a themed first row", () => {
+  const context = { console };
+  vm.runInNewContext(
+    functionBody(app, "function baseSeriesTitle(", "function selectHeroItems(") +
+      functionBody(app, "function selectHeroItems(", "var ft = ["),
+    context
+  );
+  const items = [
+    { id: "1", title: "Venom", row: "Ciudad de los villanos", landscape: "x", score: "6.6" },
+    { id: "2", title: "Guasón", row: "Ciudad de los villanos", landscape: "x", score: "8.4" },
+    { id: "3", title: "Haz Que Regrese", row: "2026 Peliculas teatrales", landscape: "x", score: "7.5" },
+    { id: "4", title: "The Running Man", row: "2026 Peliculas teatrales", landscape: "x", score: "6.7" },
+    { id: "5", title: "F1® La película", row: "2026 Peliculas teatrales", landscape: "x", score: "7.7" }
+  ];
+  const picked = vm.runInNewContext("selectHeroItems(items, 6)", { ...context, items });
+  assert.deepEqual(
+    Array.from(picked).map((item) => item.title),
+    ["Haz Que Regrese", "The Running Man", "F1® La película", "Guasón", "Venom"]
+  );
+});
+
 test("hero carousel rotation only shows titles that are not already on screen", () => {
   const context = { console };
   vm.runInNewContext(
