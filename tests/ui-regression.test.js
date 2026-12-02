@@ -387,6 +387,30 @@ test("hero selection prefers the portal's new-release row over a themed first ro
   assert.deepEqual(Array.from(kept).map((item) => item.title).slice(0, 2), ["Venom", "Guasón"]);
 });
 
+test("anime section rejects the family cartoons the portal mislabels as anime", () => {
+  const context = { o: (value) => String(value || "").toLowerCase() };
+  vm.runInNewContext(
+    functionBody(app, "var ANIME_TITLE_REGEX", "var KIDS_TITLE_REGEX"),
+    context
+  );
+  const notAnime = [
+    { title: "Mickey: Mi pobre angelito", category: "pelicula,anime", genres: ["Animation", "Family"] },
+    { title: "Dasher: La cierva que cambió la Navidad", category: "pelicula,anime", genres: ["Animation", "Family"] },
+    { title: "Hola, Duggee y el club de las ardillas T1", category: "anime", genres: ["Animation"] }
+  ];
+  for (const item of notAnime) {
+    assert.equal(context.isAnimeItem(item), false, item.title);
+  }
+  const realAnime = [
+    { title: "One Piece T1", category: "destacado,serie,anime", genres: ["Animation", "Action"] },
+    { title: "Naruto: Shippuden T1", category: "destacado", genres: ["Animation"] },
+    { title: "Doumo, Suki na Hito ni Horegusuri wo Irai sareta Majo desu T1", category: "serie,anime", genres: ["Animation"] }
+  ];
+  for (const item of realAnime) {
+    assert.equal(context.isAnimeItem(item), true, item.title);
+  }
+});
+
 test("hero carousel rotation only shows titles that are not already on screen", () => {
   const context = { console };
   vm.runInNewContext(

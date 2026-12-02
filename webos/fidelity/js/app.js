@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.95";
+  var APP_VERSION = "3.1.96";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -5486,9 +5486,15 @@
     );
   }
   var ANIME_TITLE_REGEX = /naruto|boruto|shippuden|dragon ball|one piece|bleach|shingeki|titan|kimetsu|demon slayer|jujutsu|kaisen|hero academia|boku no hero|death note|hunter x hunter|chainsaw|evangelion|evangerion|spy x family|solo leveling|frieren|dan da dan|dandadan|kaiju|pokemon|digimon|sailor moon|inuyasha|haikyuu|sword art|slime|doraemon|saint seiya|seinto seiya|caballeros del zodiaco|yu-gi-oh|fullmetal|kaguya|fairy tail|black clover|tokyo ghoul|tokyo revengers|re:zero|dr. stone|vinland|helluva|hasbin|gurren|kusuriya|kuroshitsuji|ao no hako|tensei|sasaki|hyouken|hotel inhumans|tsuihou|link click|overgeared|youjo senk|smiling friends|dinosaucers|jayce|centurions|gen: lock|shin seiki/i;
+  /* El portal clasifica como anime a películas familiares que no lo son
+     (Mickey, un especial de Navidad, caricaturas infantiles) dentro de su
+     propia fila "Película de Anime". Estas se descartan del anime y quedan
+     en Infantil, que es donde corresponden. */
+  var NON_ANIME_TITLE_REGEX = /mickey|dasher|duggee|curious george|incredibles|tinker bell|hermanastras|gungo/i;
   function isAnimeItem(item) {
     if (!item) return false;
     var title = o(item.title || item.alias || "");
+    if (NON_ANIME_TITLE_REGEX.test(title)) return false;
     if (
       title.indexOf("sirenita") !== -1 ||
       title.indexOf("spider-man") !== -1 ||

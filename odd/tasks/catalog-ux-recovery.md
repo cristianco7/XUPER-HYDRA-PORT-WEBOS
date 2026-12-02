@@ -44,6 +44,11 @@ Authorized scope: user asked whether the change applies to series, kids, anime, 
 Acceptance: each of the six tabs renders a coherent hero; PELÍCULA shows the "2026 Peliculas teatrales" titles and the "Novedades 2026" rail; KIDS and ANIME keep their own row; no hardcoded titles anywhere.
 Checks: Node regression tests, guarded catalog-only browser verification of all six tabs, IPK build and manifest/hash verification.
 
+### S9 — Anime stops absorbing family cartoons
+Authorized scope: user reported that ANIME still shows Mickey and Dasher. Add a client-side rejection of the western family cartoons the portal itself ships inside its "Película de Anime" and "2026" rows, so they leave ANIME and land in INFANTIL. Do not remove legitimate anime (One Piece, Naruto, Bleach, Doumo).
+Acceptance: ANIME banner and rails contain no Mickey/Dasher/Duggee/Curious George/Incredibles; those titles appear in INFANTIL; legitimate anime still present.
+Checks: Node regression tests for `isAnimeItem`, guarded browser verification of ANIME and KIDS, IPK build and manifest/hash verification.
+
 ## Tasks
 - T1 — S1 catalog status UI and retry lifecycle; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T2 — S2 focus treatment and DialogManager modal scopes; route: inline; status: complete; risk: none; commit: `a9a0a90`.
@@ -53,7 +58,8 @@ Checks: Node regression tests, guarded catalog-only browser verification of all 
 - T6 — S5 hero banner rotates only unseen titles; route: inline; status: complete; risk: none; commit: `6ddad43`.
 - T7 — S6 hero banner follows the portal's first curated column; route: inline; status: complete; risk: none; commit: `e2dd6b9` (superseded by T8).
 - T8 — S7 hero banner uses the portal's new-release row and the catalog keeps the first row per item; route: inline; status: complete; risk: none; commit: `d0e8b8c` (superseded by T9).
-- T9 — S8 apply the criterion to every section (movies, series, kids, anime, novelas); route: inline; status: complete; risk: none; commit: pending.
+- T9 — S8 apply the criterion to every section (movies, series, kids, anime, novelas); route: inline; status: complete; risk: none; commit: `d3d1b37` (superseded by T10).
+- T10 — S9 reject the family cartoons the portal labels as anime; route: inline; status: complete; risk: none; commit: pending.
 
 ## Log
 ### L1 — Original user request
@@ -182,4 +188,13 @@ Checks: Node regression tests, guarded catalog-only browser verification of all 
 - Known portal data issue, not ours: "Hola, Duggee y el club de las ardillas T1" arrives from the portal's "2026" row with `category: "anime"`, so it qualifies for the anime tab.
 - IPK 3.1.95: 22.803.980 bytes, SHA256 352A2279226BB1E984FBACA11D930772D59FF8981378D638CC4EC149E02389A7, versions and cache keys 3.1.95, 24 commands public:false, ffmpeg 0755.
 - Risk: none (hero selection only).
+
+### L14 — Anime stops absorbing family cartoons (T10)
+- User feedback: "ahora anime tiene dizque mickety y dasher se ve".
+- Confirmed in the guarded preview: the ANIME banner led with "Mickey: Mi pobre angelito" and the rails carried "Dasher: La cierva que cambió la Navidad" and "Hola, Duggee y el club de las ardillas T1".
+- Root cause is upstream: the portal's own anime root (`masnew_anime`) ships a row named "Película de Anime" containing Dasher, Mickey, Gungo, Hermanastras and Curious George, and its "2026" row contains Duggee and South Park. The assets have no `category` field; our service only stamps the root, so the anime tab inherited them.
+- Fix: `NON_ANIME_TITLE_REGEX` (mickey, dasher, duggee, curious george, incredibles, tinker bell, hermanastras, gungo) is checked first in `isAnimeItem`. Because `isKidsItem` already bails out on anime items, these titles now land in INFANTIL.
+- Verified: ANIME = Chainsaw Man, One Piece, Naruto, Black Clover, Bleach, Doumo, with no leaks in any rail; KIDS now lists Duggee, Dasher and Mickey. `node --test` 19 passed.
+- IPK 3.1.96: 22.804.072 bytes, SHA256 2773AEC44FCBCE35756A03852BEFAA000D28A84DF2E814C977D7CA85046778A6, versions and cache keys 3.1.96, 24 commands public:false, ffmpeg 0755.
+- Risk: none (section classification only).
 
