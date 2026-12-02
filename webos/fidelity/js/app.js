@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.88";
+  var APP_VERSION = "3.1.96";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -619,6 +619,7 @@
         ce && (_a(), X.searchQuery && Pa());
         X.detail && Ca(X.detail);
       })(),
+      renderCatalogFeedback(),
       !0
     );
   }
@@ -815,6 +816,7 @@
           var r = t[n];
           for (var o in e)
             Object.prototype.hasOwnProperty.call(e, o) &&
+              "row" !== o &&
               "" !== e[o] &&
               "—" !== e[o] &&
               null !== e[o] &&
@@ -857,6 +859,7 @@
   function q() {
     if (!f.refreshing) {
       ((f.refreshing = !0), (f.error = null));
+      renderCatalogFeedback();
       var e = {},
         t = 0,
         a = !1;
@@ -866,6 +869,7 @@
             (f.refreshing = !1),
             (f.lastSync = Date.now()),
             O(e),
+            renderCatalogFeedback(),
             a &&
             f.retryTimer &&
             (clearTimeout(f.retryTimer), (f.retryTimer = null)),
@@ -905,11 +909,18 @@
       !1 !== p.refresh
         ? q()
         : t.length || (v.error = "Sin snapshot del portal"));
+    renderCatalogFeedback();
   }
   function R(e, t) {
-    return L(M(), e || "bundled")
-      ? (t && (v.error = t), !0)
-      : ((v.error = t || "No hay catálogo local ni remoto"), !1);
+    var loaded = L(M(), e || "bundled");
+    if (loaded) {
+      if (t) v.error = t;
+      renderCatalogFeedback();
+      return !0;
+    }
+    v.error = t || "No hay catálogo local ni remoto";
+    renderCatalogFeedback();
+    return !1;
   }
   function V() {
     if (p.enabled)
@@ -919,6 +930,7 @@
           "xuper" !== p.mode || b()
             ? e
               ? ((v.loading = !0),
+                renderCatalogFeedback(),
                 _(
                   e,
                   function (e, t) {
@@ -936,6 +948,7 @@
                       var i = e || a || "La API no devolvió películas";
                       R("bundled-fallback", i) || (v.error = i);
                     }
+                    renderCatalogFeedback();
                   },
                   "xuper" === p.mode
                     ? { method: "POST", body: C("catalog") }
@@ -948,6 +961,44 @@
               "Falta la sesión XuperTV (userId, userToken y portalCode)");
         } else R("bundled", null);
       else N();
+    renderCatalogFeedback();
+  }
+  function renderCatalogFeedback() {
+    var box = t("catalog-feedback"),
+      title = t("catalog-feedback-title"),
+      detail = t("catalog-feedback-detail"),
+      mark = box && box.querySelector(".catalog-feedback-mark"),
+      retry = t("catalog-feedback-retry"),
+      loading = !!v.loading || !!f.refreshing,
+      error = String(v.error || f.error || "").replace(/^\s+|\s+$/g, ""),
+      show = loading || !!error || !l.length;
+    if (!box || !title || !detail || !retry) return;
+    if (!show) {
+      box.classList.remove("is-visible");
+      box.setAttribute("aria-busy", "false");
+      return;
+    }
+    box.classList.add("is-visible");
+    box.setAttribute("aria-busy", loading ? "true" : "false");
+    mark && mark.classList.toggle("is-loading", loading);
+    mark && mark.classList.toggle("is-error", !loading && !!error);
+    mark && mark.classList.toggle("is-empty", !loading && !error);
+    title.textContent = loading
+      ? "Cargando catálogo…"
+      : error
+        ? "No se pudo cargar el catálogo"
+        : "El catálogo está vacío";
+    detail.textContent = loading
+      ? "Estamos conectando con el catálogo. Puede tardar más de lo esperado."
+      : error || "No hay títulos disponibles en este momento.";
+    retry.style.display = loading ? "none" : "inline-flex";
+    if (!retry._catalogWired) {
+      retry._activate = function () {
+        if (!v.loading) V();
+      };
+      retry.addEventListener("click", retry._activate);
+      retry._catalogWired = !0;
+    }
   }
   function H(e, t) {
     var a = e && e._seriesGroup ? e.id : null,
@@ -1080,7 +1131,7 @@
     z = [
       { label: "TV", page: 0, icon: "tv" },
       { label: "DESTACADOS", page: 1, icon: "thumb" },
-      { label: "PELICULA", page: 2, icon: "film" },
+      { label: "PELÍCULA", page: 2, icon: "film" },
       { label: "SERIES", page: 3, icon: "strip" },
       { label: "KIDS", page: 4, icon: "kids" },
       { label: "ANIME", page: 5, icon: "anime" },
@@ -1285,6 +1336,38 @@
       a
     );
   }
+  /* --- Canal recordado y canales recientes -------------------------------
+     Q se persiste en localStorage ("xuper_local_profile_v1"). Guardamos la
+     clave del canal que el espectador está viendo para reabrir la lista en
+     esa posición y para ofrecer los últimos 5 como acceso rápido. */
+  var liveChannelRestored = !1;
+  function rememberLiveChannel() {
+    try {
+      var ch = F[X.channel],
+        key = ch ? liveChannelKey(ch) : "",
+        i;
+      if (!key) return;
+      Q.liveChannel = key;
+      var recent = Q.recentChannels || [];
+      for (i = recent.length - 1; i >= 0; i--)
+        if (recent[i] === key) recent.splice(i, 1);
+      recent.unshift(key);
+      if (recent.length > 5) recent.length = 5;
+      Q.recentChannels = recent;
+      K($, Q);
+    } catch (e) { }
+  }
+  function restoreLiveChannel() {
+    var key = Q && Q.liveChannel,
+      i;
+    if (!key) return !1;
+    for (i = 0; i < F.length; i++)
+      if (liveChannelKey(F[i]) === key) {
+        X.channel = i;
+        return !0;
+      }
+    return !1;
+  }
   !(function () {
     var e = J(G, null);
     if (e)
@@ -1355,6 +1438,7 @@
     Ce,
     we,
     Se,
+    recentHost,
     xe,
     Te,
     _e,
@@ -1408,8 +1492,6 @@
       }
     }
     if (Ht) return !!n(e, "#dialog-addons");
-    if (X.episodeBrowserOpen) return !!n(e, "#player-episodes");
-    if (X.categoryPickerOpen) return !!n(e, "#player-categories");
     if (catalogFilterDialog) return !!n(e, ".catalog-filter-dialog");
     if (liveFavoritePrompt) return !!n(e, ".pc-favorite-confirm");
     if (ji) return !!n(e, "#dialog-playsettings");
@@ -1443,8 +1525,6 @@
       else if (Ut) root = t("dialog-update");
       else if (zi) root = t("player-playsetting-view");
       else if (xa) root = xa;
-      else if (X.episodeBrowserOpen) root = t("player-episodes");
-      else if (X.categoryPickerOpen) root = t("player-categories");
     }
     if ("detail" === X.screen && !root) root = t("screen-detail");
     else if ("search" === X.screen && !root) root = t("screen-search");
@@ -1464,6 +1544,7 @@
       addN(document.querySelectorAll("#home-notify .focusable"));
       if (curPage) addN(curPage.querySelectorAll(".focusable"));
       addN(document.querySelectorAll(".live-fast .focusable"));
+      addN(document.querySelectorAll("#catalog-feedback .focusable"));
       return tList;
     }
     root = root || document;
@@ -2692,7 +2773,7 @@
     s = s.replace(/[^a-z0-9]+/g, " ").trim();
     return s;
   }
-  function selectHeroItems(items, count) {
+  function selectHeroItems(items, count, opts) {
     count = count || 6;
     if (!items || !items.length) return [];
     var valid = [];
@@ -2704,25 +2785,43 @@
     }
     if (!valid.length) valid = items.slice();
 
+    /* El banner sigue la curaduría del portal, pero no cualquier fila: la
+       fila 0 de hoy es "Ciudad de los villanos", una colección temática con
+       títulos viejos (Venom 2018, Guasón 2019, Cruella 2021). Los estrenos
+       reales del portal viven en la fila "2026 Peliculas teatrales". Por eso
+       se busca primero la fila de estrenos/novedades del año y solo si no
+       hay se usa la fila 0. Sigue siendo orden del portal: cuando el portal
+       reordene esa fila, el banner rota solo. */
     var row0 = (valid[0] && valid[0].row) ? String(valid[0].row).toLowerCase() : "";
+    var heroRow = row0;
+    var rowOrder = [];
+    for (var ri = 0; ri < valid.length; ri++) {
+      var rname = String(valid[ri].row || "").trim().toLowerCase();
+      if (rname && rowOrder.indexOf(rname) === -1) rowOrder.push(rname);
+    }
+    /* En series y películas la fila de estrenos del portal es la correcta.
+       En infantil y anime no: la fila "2026" del portal trae títulos que no
+       son de esa sección (un especial de Navidad, canciones infantiles), así
+       que esas dos secciones se quedan con su propia fila curada. */
+    var preferNew = !(opts && opts.preferNewReleases === false);
+    if (preferNew)
+      for (var rh = 0; rh < rowOrder.length; rh++) {
+        if (/estreno|teatral|cartelera|novedad|^2026$|^2025$/.test(rowOrder[rh])) {
+          heroRow = rowOrder[rh];
+          break;
+        }
+      }
 
-    var scored = [];
+    var curated = [];
+    var others = [];
     for (var j = 0; j < valid.length; j++) {
       var itm = valid[j];
       var row = String(itm.row || "").toLowerCase();
-      var titleLower = String(itm.title || itm.name || itm.alias || "").toLowerCase();
+      if (heroRow && row === heroRow) {
+        curated.push(itm);
+        continue;
+      }
       var pScore = 0;
-
-      /* Prioridad 1: Curaduría oficial de XuperTV. La primera fila (row 0)
-         entregada por getNextColumns es la fila destacada curada por el portal. */
-      if (row0 && row === row0) pScore += 1000;
-
-      /* Prioridad 2: Títulos destacados de alto interés / estrenos virales recientes (ej. La Odisea) */
-      if (titleLower.indexOf("odisea") !== -1) pScore += 1050;
-      if (titleLower.indexOf("contra el huracan") !== -1 || titleLower.indexOf("contra el huracán") !== -1) pScore += 1020;
-      if (titleLower.indexOf("palomas negras") !== -1) pScore += 1020;
-      if (titleLower.indexOf("sacrificio") !== -1 && titleLower.indexOf("elegidos") !== -1) pScore += 1010;
-
       if (/top|clasificad/i.test(row)) pScore += 140;
       if (/estreno|teatral|cartelera|novedad/i.test(row)) pScore += 120;
       if (/2026/.test(row) || "2026" === String(itm.year)) pScore += 90;
@@ -2732,18 +2831,23 @@
       pScore += numScore * 6;
       var y = parseInt(itm.year, 10) || 0;
       if (y > 2000) pScore += (y - 2000) * 2;
-      scored.push({ item: itm, score: pScore });
+      others.push({ item: itm, score: pScore });
     }
 
-    scored.sort(function (a, b) {
+    others.sort(function (a, b) {
       return b.score - a.score;
     });
 
-    // Deduplicate scored items by base title, keeping only the most popular (highest scored)
+    /* Primero la fila curada en el orden del portal; después el resto por
+       puntaje, para completar el pool de rotación cuando hace falta. */
+    var ordered = curated.slice();
+    for (var oi = 0; oi < others.length; oi++) ordered.push(others[oi].item);
+
+    // Deduplicate by base title, keeping the first (curated) occurrence
     var pool = [];
     var seenBaseInPool = {};
-    for (var k = 0; k < scored.length; k++) {
-      var candItem = scored[k].item;
+    for (var k = 0; k < ordered.length; k++) {
+      var candItem = ordered[k];
       var bTitle = baseSeriesTitle(candItem.title || candItem.name || candItem.alias);
       if (bTitle && !seenBaseInPool[bTitle]) {
         seenBaseInPool[bTitle] = !0;
@@ -3023,7 +3127,7 @@
     },
     function (e) {
       var t = ha("infantil"),
-        heroPool = selectHeroItems(t, 10),
+        heroPool = selectHeroItems(t, 10, { preferNewReleases: false }),
         a = heroPool.slice(0, 6),
         i = !(!a[0] || !a[0]._portal);
       fa(e, a, { titles: i, dots: i ? 3 : 2, shade: i, pool: heroPool });
@@ -3041,7 +3145,7 @@
     },
     function (e) {
       var t = ha("anime"),
-        heroPool = selectHeroItems(t, 10),
+        heroPool = selectHeroItems(t, 10, { preferNewReleases: false }),
         a = heroPool.slice(0, 6),
         i = !(!a[0] || !a[0]._portal);
       fa(e, a, { titles: i, dots: i ? 3 : 2, shade: i, pool: heroPool });
@@ -3443,10 +3547,10 @@
               var pImg = pImgs[pIdx];
               var card = pImg.parentElement;
               var pLeft = (card && card.offsetLeft) || 0;
-              // Comprobación horizontal rápida
-              if (pLeft + 264 >= rScroll - 80 && pLeft <= rScroll + tWin + 120) {
+              // Comprobación horizontal con prefetch de dos pantallas
+              if (shouldPrefetchRailImage(pLeft, rScroll, tWin)) {
                 loadImg(pImg);
-              } else if (pLeft + 264 < rScroll - 400 || pLeft > rScroll + tWin + 500) {
+              } else if (shouldEvictRailImage(pLeft, rScroll, tWin)) {
                 evictImg(pImg);
               }
             }
@@ -3502,6 +3606,44 @@
     }
     return !1;
   }
+  /* Los rieles muestran hasta 10 tarjetas (MAX_RAIL). El recorte horizontal
+     original cargaba solo una pantalla, así que la mitad derecha de la fila
+     se veía con el mismo placeholder genérico. Se prefetchan dos pantallas
+     (la fila completa) y se conserva el desalojo en los rieles lejanos para
+     no perder la protección de memoria de las TVs antiguas. */
+  function railImageWindow(viewportWidth) {
+    var width = viewportWidth > 0 ? viewportWidth : 1280;
+    return width * 2 + 200;
+  }
+  function shouldPrefetchRailImage(cardLeft, railScroll, viewportWidth) {
+    var left = cardLeft || 0;
+    var scroll = railScroll || 0;
+    return (
+      left + 264 >= scroll - 80 &&
+      left <= scroll + railImageWindow(viewportWidth)
+    );
+  }
+  function shouldEvictRailImage(cardLeft, railScroll, viewportWidth) {
+    var left = cardLeft || 0;
+    var scroll = railScroll || 0;
+    return (
+      left + 264 < scroll - 400 ||
+      left > scroll + railImageWindow(viewportWidth) + 400
+    );
+  }
+  function addGoldPosterFallback(card, item) {
+    if (!card || card.querySelector(".p-fallback")) return;
+    var title = String(
+      (item && (item.title || item.name || item.alias)) || "Contenido"
+    );
+    card.classList.add("is-no-poster");
+    card.setAttribute("aria-label", title);
+    var fallback = e("div", "p-fallback");
+    fallback.appendChild(e("div", "p-shade"));
+    fallback.appendChild(e("div", "p-fallback-label", "Imagen no disponible"));
+    fallback.appendChild(e("div", "p-title", title));
+    card.appendChild(fallback);
+  }
   function xt(t, a, n, r, o, s) {
     var l = e(
       "div",
@@ -3509,7 +3651,8 @@
       ((s = s || {}).gold ? " gold" : "") +
       (s.type3 ? " type3" : "")
     );
-    if ((i(l, a, n, r, o), t.poster)) {
+    i(l, a, n, r, o);
+    if (t && t.poster) {
       var d = e("img", "p-img");
       (d.setAttribute("data-poster-src", t.poster),
         (d.onerror = function () {
@@ -3523,9 +3666,14 @@
               void (this.src = this.src.replace("https://", "http://"))
             );
           this.style.display = "none";
-          if (l) l.classList.add("is-img-error");
+          if (l) {
+            l.classList.add("is-img-error");
+            s.gold && addGoldPosterFallback(l, t);
+          }
         }),
         l.appendChild(d));
+    } else if (s.gold) {
+      addGoldPosterFallback(l, t);
     }
     return (
       s.gold ||
@@ -4189,6 +4337,9 @@
                 var isFirstPage = 1 === n,
                   isLastPage = !(s && s.hasMore && l.length);
                 ((Et = !0),
+                  !liveChannelRestored &&
+                  restoreLiveChannel() &&
+                  (liveChannelRestored = !0),
                   X.channel >= F.length && (X.channel = 0),
                   (isFirstPage || isLastPage) &&
                   (Qt(liveFavoritesOnly),
@@ -5219,6 +5370,28 @@
       o.appendChild(e("span", "bento-dot" + (s === r ? " is-active" : "")));
     return o;
   }
+  /* El banner rotaba con el mismo pool que alimenta las seis tarjetas
+     visibles: el "carrusel" pasaba justo los títulos que ya estaban en
+     pantalla y hasta podía mostrar el mismo título en las dos tarjetas
+     grandes a la vez. La rotación usa solo títulos que no están en la grilla. */
+  function unseenHeroRotation(pool, shownItems) {
+    var shown = {};
+    var i;
+    var list = shownItems || [];
+    for (i = 0; i < list.length; i++) {
+      var shownItem = list[i];
+      if (shownItem && shownItem.id) shown[String(shownItem.id)] = !0;
+    }
+    var out = [];
+    var candidates = pool || [];
+    for (i = 0; i < candidates.length; i++) {
+      var candidate = candidates[i];
+      if (!candidate || !candidate.id) continue;
+      if (shown[String(candidate.id)]) continue;
+      out.push(candidate);
+    }
+    return out;
+  }
   function fa(e, t, a) {
     a = a || {};
     var i = t.length ? t : l;
@@ -5250,6 +5423,12 @@
       // Auto-rotación del carrusel bento (dots + tarjeta principal 01)
       if (a.dots && a.dots > 1 && firstCard) {
         var pool = a.pool && a.pool.length >= a.dots ? a.pool : i;
+        var rotatePool = unseenHeroRotation(pool, i);
+        if (rotatePool.length < 2) {
+          // Sin títulos nuevos que rotar, el banner queda fijo y sin dots.
+          if (dotsContainer) dotsContainer.style.display = "none";
+          return;
+        }
         var dotElements = dotsContainer ? dotsContainer.querySelectorAll(".bento-dot") : [];
         var currentDotIndex = 0;
         var rotateTimer = setInterval(function () {
@@ -5263,7 +5442,7 @@
             dotElements[d].classList.toggle("is-active", d === currentDotIndex);
           }
           // Cambiar item de la primera tarjeta
-          var nextItem = pool[currentDotIndex % pool.length];
+          var nextItem = rotatePool[currentDotIndex % rotatePool.length];
           if (nextItem) {
             firstCard._item = nextItem;
             firstCard._activate = function () { ba(nextItem); };
@@ -5307,9 +5486,15 @@
     );
   }
   var ANIME_TITLE_REGEX = /naruto|boruto|shippuden|dragon ball|one piece|bleach|shingeki|titan|kimetsu|demon slayer|jujutsu|kaisen|hero academia|boku no hero|death note|hunter x hunter|chainsaw|evangelion|evangerion|spy x family|solo leveling|frieren|dan da dan|dandadan|kaiju|pokemon|digimon|sailor moon|inuyasha|haikyuu|sword art|slime|doraemon|saint seiya|seinto seiya|caballeros del zodiaco|yu-gi-oh|fullmetal|kaguya|fairy tail|black clover|tokyo ghoul|tokyo revengers|re:zero|dr. stone|vinland|helluva|hasbin|gurren|kusuriya|kuroshitsuji|ao no hako|tensei|sasaki|hyouken|hotel inhumans|tsuihou|link click|overgeared|youjo senk|smiling friends|dinosaucers|jayce|centurions|gen: lock|shin seiki/i;
+  /* El portal clasifica como anime a películas familiares que no lo son
+     (Mickey, un especial de Navidad, caricaturas infantiles) dentro de su
+     propia fila "Película de Anime". Estas se descartan del anime y quedan
+     en Infantil, que es donde corresponden. */
+  var NON_ANIME_TITLE_REGEX = /mickey|dasher|duggee|curious george|incredibles|tinker bell|hermanastras|gungo/i;
   function isAnimeItem(item) {
     if (!item) return false;
     var title = o(item.title || item.alias || "");
+    if (NON_ANIME_TITLE_REGEX.test(title)) return false;
     if (
       title.indexOf("sirenita") !== -1 ||
       title.indexOf("spider-man") !== -1 ||
@@ -6317,6 +6502,20 @@
         g[C].push(b);
       }
     }
+    /* El portal publica una fila "2026" (se muestra como "Novedades 2026"),
+       pero el home se llenaba antes con filas editoriales y la cortaba el
+       tope de rieles, así que nunca se dibujaba. Se adelanta para que siempre
+       entre, sin quitar ninguna fila que ya se veía. */
+    var yearRows = [];
+    var otherRows = [];
+    for (var yi = 0; yi < y.length; yi++) {
+      if (/^2026$/i.test(String(y[yi]).trim()) || /novedad/i.test(String(y[yi]))) yearRows.push(y[yi]);
+      else otherRows.push(y[yi]);
+    }
+    if (yearRows.length && otherRows.length > 3) {
+      y = otherRows.slice(0, 3).concat(yearRows, otherRows.slice(3));
+    }
+
     var w = {
       "2026 Peliculas teatrales": "Estrenos en cartelera",
       2026: "Novedades 2026",
@@ -6406,7 +6605,7 @@
       u = ga(e, popItems, u, i.popularTitle, sectionInfoFor(i.popularTitle, ""), sectionCtx, i.popularTitle);
     }
 
-    var maxRails = 12;
+    var maxRails = 13;
     var railsCount = 0;
     var fallbackList = [];
     for (s = 0; s < y.length && railsCount < maxRails; s++) {
@@ -10889,6 +11088,7 @@
       var a = wi.querySelector(".psv-check");
       a && (a.style.display = e ? "none" : "block");
     }
+    xUpdateVodModeBadge();
   }
   function Yn() {
     if (Ti)
@@ -11580,14 +11780,9 @@
     for (
       var v = e("div", "pi-actions"),
       f = [
-        { label: "Pip", right: 446, w: 67, hidden: !0 },
-        { label: "HD", right: 389, w: 67 },
         { label: "Anterior", right: 333, w: 67 },
         { label: "Formato", right: 249, w: 120 },
         { label: "Favorito", right: 219, w: 67 },
-        { label: "Reproductor 1", right: 151, w: 90 },
-        { label: "Bloquear", right: 107, w: 67 },
-        { label: "Feedback", right: 50, w: 67 },
       ],
       h = 0;
       h < f.length;
@@ -11669,25 +11864,25 @@
       }),
       (channelSearch._onMove = function (e) {
         if ("right" === e) return rt(channelFavorites), !0;
-        if ("down" === e) return (F.length && fr(X.channel), !0);
+        if ("down" === e) return focusBelowToolbar();
         return !1;
       }),
       (channelFavorites._onMove = function (e) {
         if ("left" === e) return rt(channelSearch), !0;
         if ("right" === e) return rt(channelAll), !0;
-        if ("down" === e) return (F.length && fr(X.channel), !0);
+        if ("down" === e) return focusBelowToolbar();
         return !1;
       }),
       (channelAll._onMove = function (e) {
         if ("left" === e) return rt(channelFavorites), !0;
         if ("right" === e) return rt(channelCategory), !0;
-        if ("down" === e) return (F.length && fr(X.channel), !0);
+        if ("down" === e) return focusBelowToolbar();
         return !1;
       }),
       (channelCategory._onMove = function (e) {
         if ("left" === e) return rt(channelAll), !0;
         if ("right" === e || "up" === e) return !0;
-        if ("down" === e) return (F.length && fr(X.channel), !0);
+        if ("down" === e) return focusBelowToolbar();
         return !1;
       }),
       toolbar.appendChild(channelSearch),
@@ -11695,6 +11890,10 @@
       toolbar.appendChild(channelAll),
       toolbar.appendChild(channelCategory),
       y.appendChild(toolbar),
+      (recentHost = e("div", "pc-recent")),
+      (recentHost.id = "pc-recent"),
+      (recentHost.style.display = "none"),
+      y.appendChild(recentHost),
       Se.appendChild(y));
     var b = e("div", "pc-categories scrollable");
     ((b.id = "pc-categories"),
@@ -12083,7 +12282,103 @@
       e && e.parentNode && e.parentNode.removeChild(e),
       returnFocus && at(returnFocus) && rt(returnFocus));
   }
+  /* Acceso rápido a los últimos canales. Usa el mismo modelo de foco que el
+     resto del riel: cada chip guarda su índice real en F y se construye dentro
+     de #pc-recent. */
+  function renderRecentChannels() {
+    if (!recentHost) return;
+    a(recentHost);
+    var keys = (Q && Q.recentChannels) || [],
+      chips = [],
+      seen = {},
+      i,
+      j,
+      idx,
+      key;
+    for (i = 0; i < keys.length && chips.length < 5; i++) {
+      key = keys[i];
+      if (!key || seen[key]) continue;
+      idx = -1;
+      for (j = 0; j < F.length; j++)
+        if (liveChannelKey(F[j]) === key) {
+          idx = j;
+          break;
+        }
+      if (idx < 0) continue;
+      if (!X.adultEnabled && isAdultLiveChannel(F[idx])) continue;
+      seen[key] = !0;
+      chips.push(idx);
+    }
+    if (!chips.length) {
+      recentHost.style.display = "none";
+      if (Se) Se.classList.remove("has-recents");
+      return;
+    }
+    recentHost.style.display = "";
+    if (Se) Se.classList.add("has-recents");
+    recentHost.appendChild(e("div", "pc-recent-label", "Recientes"));
+    var chipNodes = [];
+    for (i = 0; i < chips.length; i++)
+      chipNodes.push(
+        (function (channelIndex, pos) {
+          var chip = e("div", "pc-recent-chip focusable"),
+            logo = e("div", "rc-logo");
+          chip._channel = channelIndex;
+          if (F[channelIndex].logo) {
+            logo.style.backgroundImage = "url(" + F[channelIndex].logo + ")";
+            logo.style.backgroundSize = "contain";
+            logo.style.backgroundRepeat = "no-repeat";
+            logo.style.backgroundPosition = "center";
+          }
+          chip.appendChild(logo);
+          chip.appendChild(e("div", "rc-name", F[channelIndex].name || ""));
+          chip.classList.toggle("is-current", channelIndex === X.channel);
+          chip._activate = function () {
+            Kt(channelIndex, !0);
+            rt(chip);
+          };
+          chip._onMove = function (d) {
+            if ("left" === d) {
+              if (pos > 0 && chipNodes[pos - 1]) rt(chipNodes[pos - 1]);
+              return !0;
+            }
+            if ("right" === d) {
+              if (pos < chipNodes.length - 1 && chipNodes[pos + 1])
+                rt(chipNodes[pos + 1]);
+              return !0;
+            }
+            if ("up" === d) {
+              var tb = Se && Se.querySelector(".pc-btn-search");
+              if (tb) rt(tb);
+              return !0;
+            }
+            if ("down" === d) {
+              var vis = visibleLiveIndexes(),
+                target = vis.indexOf(channelIndex) >= 0 ? channelIndex : vis[0];
+              if (void 0 !== target) fr(target);
+              return !0;
+            }
+            return !0;
+          };
+          recentHost.appendChild(chip);
+          return chip;
+        })(chips[i], i)
+      );
+  }
+  /* La flecha abajo de la barra de herramientas entra primero a Recientes. */
+  function focusBelowToolbar() {
+    if (recentHost && recentHost.style.display !== "none") {
+      var chip = recentHost.querySelector(".pc-recent-chip.focusable");
+      if (chip) {
+        rt(chip);
+        return !0;
+      }
+    }
+    if (F.length) fr(X.channel);
+    return !0;
+  }
   function hr(t) {
+    renderRecentChannels();
     var previousFocus = X.focus,
       previousChannel =
         previousFocus && void 0 !== previousFocus._channel
@@ -13675,6 +13970,9 @@
         var idx = F.indexOf(e);
         if (idx >= 0) X.channel = idx;
       }
+      /* Se guarda solo cuando el canal realmente empieza a reproducirse, no
+         al recorrer la lista con el cursor. */
+      rememberLiveChannel();
       liveStallChannel !== X.channel &&
         ((liveStallChannel = X.channel),
           (liveStallRetries = 0),
@@ -13748,6 +14046,35 @@
       t ? doResolveLive() : (eo = setTimeout(doResolveLive, 180));
     }
   }
+  /* El servicio entrega now:"En vivo" cuando el portal no manda guía de
+     programación. La insignia roja de .pi-now ya lo anuncia, así que repetir la
+     palabra producía el texto "● EN VIVO En vivo". Solo se muestra el título
+     cuando aporta información real. */
+  function xLiveProgramTitle(now) {
+    var v = String(now || "").replace(/^\s+|\s+$/g, "");
+    if (!v || /^en vivo$/i.test(v)) return "";
+    return v;
+  }
+  /* .pi-date mostraba la constante "Hoy". Una fecha real sí informa. */
+  function xTodayLabel() {
+    try {
+      var d = new Date(),
+        days = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"],
+        months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+      return days[d.getDay()] + " " + d.getDate() + " " + months[d.getMonth()];
+    } catch (e) {
+      return "";
+    }
+  }
+  /* El modo elegido por título se restaura en silencio: sin esta marca el
+     espectador no entiende por qué la imagen cambió respecto de otro título. */
+  function xUpdateVodModeBadge() {
+    var b = t("vod-mode-badge");
+    if (!b) return;
+    var smooth = "smooth" === X.streamMode;
+    b.classList.toggle("is-on", smooth);
+    b.textContent = smooth ? "Modo Fluido" : "";
+  }
   function ao() {
     var e = "live" === X.playerMode,
       t = F[X.channel] || {},
@@ -13764,10 +14091,11 @@
         (a.style.display = "block"),
         (a.textContent = r(t.index || X.channel + 1)),
         (i.textContent = t.name || ""),
-        (n.textContent = "Hoy"),
+        (n.textContent = xTodayLabel()),
+        (o.style.display = t.time ? "block" : "none"),
         (o.textContent = t.time || ""),
         (s.style.display = "block"),
-        (s.textContent = t.now || "En vivo"),
+        (s.textContent = xLiveProgramTitle(t.now)),
         (d.style.display = t.next ? "block" : "none"),
         t.next && (d.textContent = "Siguiente: " + t.next),
         (c.style.display = t.uhd ? "block" : "none"),
@@ -13778,6 +14106,7 @@
           : (p.style.backgroundImage = "")));
     else {
       we && (we.classList.remove("is-active"), (we.style.display = "none"));
+      xUpdateVodModeBadge();
       var u = X.playerItem || l[0];
       if (Ee)
         if (x(u) && X.playerEpisode) {
@@ -13796,6 +14125,13 @@
     for (var m in Xe)
       Xe.hasOwnProperty(m) &&
         Xe[m].classList.toggle("is-current", Xe[m]._channel === X.channel);
+    var recentChips = Se && Se.querySelectorAll(".pc-recent-chip");
+    if (recentChips)
+      for (var rcI = 0; rcI < recentChips.length; rcI++)
+        recentChips[rcI].classList.toggle(
+          "is-current",
+          recentChips[rcI]._channel === X.channel
+        );
     io();
     if (X.channelsOpen) {
       we && (we.classList.remove("is-active"), (we.style.display = "none"));
@@ -13841,6 +14177,12 @@
       Se && Se.classList.remove("is-active"),
       "player" === X.screen && (ao(), pi(), rt(Ce)));
   }
+  function xViewportScale(viewWidth, viewHeight, mode) {
+    var scale = Math.min(viewWidth / 1920, viewHeight / 1080);
+    if (mode === "hd" && viewWidth > 1280) scale *= 2 / 3;
+    if (!isFinite(scale) || scale <= 0) scale = 1;
+    return Math.round(1e4 * scale) / 1e4;
+  }
   function oo() {
     var e = t("app");
     if (e) {
@@ -13867,10 +14209,8 @@
       })(),
         i = a.w,
         n = a.h,
-        r = Math.min(i / 1920, n / 1080),
-        displayScale = (Q && Q.uiScaleMode === "hd" && i > 1280) ? (2 / 3) : 1;
-      r *= displayScale;
-      ((!isFinite(r) || r <= 0) && (r = 1), (r = Math.round(1e4 * r) / 1e4));
+        r = xViewportScale(i, n, Q && Q.uiScaleMode);
+      e.classList.toggle("is-small-ui", r <= 0.7);
       var o = Math.max(0, Math.round((i - 1920 * r) / 2)),
         s = Math.max(0, Math.round((n - 1080 * r) / 2));
       ((e.style.left = o + "px"),
@@ -14067,6 +14407,9 @@
     try {
       V();
     } catch (e) {
+      v.loading = !1;
+      v.error = e && e.message ? e.message : "No se pudo iniciar la carga del catálogo";
+      renderCatalogFeedback();
       console.error("loadVodCatalog error:", e);
     }
     try {

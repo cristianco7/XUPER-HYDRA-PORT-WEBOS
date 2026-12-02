@@ -3372,11 +3372,12 @@ div, section, span { outline: none; }
   color: #ffffff;
 }
 .psv-btn.is-focused {
-  background: #e0a84e;
-  border-color: #ffffff;
-  outline: 3px solid #ffffff;
-  box-shadow: 0 6px 20px rgba(224, 168, 78, 0.65);
-  transform: translateY(-3px) scale(1.04);
+  background: -webkit-linear-gradient(135deg, #e50914 0%, #b80710 100%);
+  background: linear-gradient(135deg, #e50914 0%, #b80710 100%);
+  border: 2px solid #ffffff;
+  outline: none;
+  box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.6);
+  transform: scale(1.03);
   z-index: 10;
 }
 
