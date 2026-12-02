@@ -29,13 +29,19 @@ Authorized scope: user said “modificar carrusel”. Fix only the observed cata
 Acceptance: `.catalog-feedback` computes `display:none` unless `is-visible` is set; the rail image window covers a full ten-card rail at 1280 and wider while far rails are still evicted; the nav label is accented; a gold card without usable artwork carries `is-no-poster`, its title, and an explicit “Imagen no disponible” label.
 Checks: Node regression tests plus guarded catalog-only browser verification; no playback, live, or service files touched.
 
+### S6 — Hero banner follows the portal's curated row
+Authorized scope: user asked to copy how WiwyXuper picks its featured titles and chose “Banner primero”. Remove the four literal title bonuses from `selectHeroItems` (`odisea`, `contra el huracan`, `palomas negras`, `sacrificio` + `elegidos`); take the items of the first row delivered by the portal (`getNextColumns`, row 0) in the portal's own order; use the remaining rows only to complete the rotation pool. Keep the previous rule that the rotation never repeats a title already on screen. Do not touch playback, live TV, the proxy, or the service.
+Acceptance: with the real catalog the six bento titles match the portal's first column in order; a curated-row title always outranks a higher-rated title from another row; rotation still excludes titles already displayed; no occurrence of the four hardcoded titles remains in the built `app.js`.
+Checks: Node regression tests, guarded catalog-only browser verification of banner order and rotation samples, IPK build and manifest/hash verification.
+
 ## Tasks
 - T1 — S1 catalog status UI and retry lifecycle; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T2 — S2 focus treatment and DialogManager modal scopes; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T3 — S3 responsive typography and 720p verification; route: inline; status: complete; risk: none; commit: `a9a0a90`.
 - T4 — S4 versioned cache keys and final IPK verification; route: inline; status: complete; risk: item 5 (release asset/version metadata); commit: `a9a0a90`.
 - T5 — S5 catalog carousel visibility, poster prefetch, and tab label; route: inline; status: complete; risk: none; commit: `3e2b7c9`.
-- T6 — S5 hero banner rotates only unseen titles; route: inline; status: complete; risk: none; commit: pending.
+- T6 — S5 hero banner rotates only unseen titles; route: inline; status: complete; risk: none; commit: `6ddad43`.
+- T7 — S6 hero banner follows the portal's first curated column; route: inline; status: complete; risk: none; commit: pending.
 
 ## Log
 ### L1 — Original user request
@@ -130,4 +136,16 @@ Checks: Node regression tests plus guarded catalog-only browser verification; no
 - RED first: the rotation test failed on the missing helper. GREEN: `node --check` OK and `node --test tests/ui-regression.test.js` → 15 passed, 0 failed.
 - Guarded browser re-check: samples were La Odisea → Venom → Animales fantásticos → Into the Woods with “Contra el huracán” fixed in the second card; no sample repeated a tile title and no frame repeated the title across both big cards. No playback, live, or service requests.
 - Risk: none (banner rotation only, inside the authorized carousel zone).
+
+### L11 — Banner follows the portal (T7)
+- User feedback: WiwyXuper's six featured titles keep changing (Street Fighter/Guarding Stars, then Resident Evil/Clayface/Sacrifice) while ours always leads with La Odisea.
+- APK analysis (WiwyXuper 4.35.1, JADX via REA): getHome is dead code (0 references on sb.b.e and GetHomeBean); the live home uses getNextColumns (sb.b.E → bc.z1.V1) and getRecommendColumnContents. Home blocks carry viewType/type/style/posterList, so the server decides content and rendering.
+- Our portal does rotate: the 2026-10-27 snapshot started with "Se acerca Halloween"; on 2026-12-02 getNextColumns(masnew_featured) starts with "Ciudad de los villanos" and La Odisea moved to "Películas TOP15 clasificadas".
+- Root cause of the pin: app.js:2801-2804 awarded +1050/+1020 to four literal titles, more than the +1000 given to the portal's curated row.
+- Fix: selectHeroItems no longer scores the title text. Items of the first portal row are taken in portal order; the rest fill the rotation pool by score.
+- RED first: the new test failed because the curated row did not win. GREEN: node --check OK and node --test → 16 passed.
+- Guarded preview check (no playback/live calls): banner = Venom, Guasón, Cruella, Guasón 2, Batman, Escuadrón Suicida, identical to the portal column order; rotation sampled X-Men → Into the Woods → Black Adam → Animales fantásticos, never repeating the four tiles.
+- IPK 3.1.93: 22.803.732 bytes, SHA256 10CD4E4A90B808E94D6B392C51B5F0648F8F1C7D14E8454DDAD281A9E39A2AB6, versions 3.1.93, cache keys 3.1.93, 24 commands public:false, ffmpeg 0755, and zero occurrences of the four hardcoded titles.
+- Not pursued: switching to WiwyXuper's portal. Its domains are not in the APK (assets/domain_test.json is an "xx" template, fetched at runtime) and forcing portalCode in the getNextColumns body returns identical masnew data, so it cannot be done by parameter.
+- Risk: none (hero selection only, inside the authorized carousel zone).
 

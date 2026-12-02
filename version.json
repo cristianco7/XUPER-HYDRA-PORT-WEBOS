@@ -1,10 +1,10 @@
 {
-  "version": "3.1.92",
+  "version": "3.1.93",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.92/com.webosflux.xuptertv.fidelity_3.1.92_all.ipk",
-  "sha256": "215BB8D2101998F754B58714A4E9C5094B278898E5A5E8009CED4AB1CA7CD90B",
-  "changelog": "v3.1.92: El banner de destacados ya no repite las películas que están en las seis tarjetas de abajo: rota solo con títulos que no están en pantalla y nunca muestra el mismo título en las dos tarjetas grandes. Mantiene lo de 3.1.91: el aviso de carga no queda superpuesto sobre los rieles, cada fila carga sus diez carátulas, las tarjetas sin imagen muestran el título y la pestaña dice PELÍCULA. Sigue incluyendo lo de 3.1.90: feedback de catálogo con reintento, foco unificado, DialogManager en los modales, tipografía legible en 720p, cache keys actualizadas, TV en vivo con último canal, recientes e infobar, y el badge de Modo Fluido en VOD.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.93/com.webosflux.xuptertv.fidelity_3.1.93_all.ipk",
+  "sha256": "10CD4E4A90B808E94D6B392C51B5F0648F8F1C7D14E8454DDAD281A9E39A2AB6",
+  "changelog": "v3.1.93: El banner de destacados ahora sigue la curaduría del portal en lugar de cuatro títulos fijos. Se quitaron los bonus de La Odisea, Contra el huracán, Palomas negras y Sacrificio de los elegidos, que le ganaban a la fila destacada del portal y la dejaban congelada: hoy la primera fila es Ciudad de los villanos y el banner la respeta, y rota sola cuando el portal cambia esa fila. Mantiene lo de 3.1.92: el banner no repite las películas de las seis tarjetas de abajo. Sigue incluyendo lo de 3.1.91: aviso de carga sin superponerse, cada fila carga sus diez carátulas, tarjetas sin imagen con título y pestaña PELÍCULA; y lo de 3.1.90: feedback de catálogo con reintento, foco unificado, DialogManager, tipografía legible en 720p, cache keys actualizadas, TV en vivo con último canal, recientes e infobar, y badge de Modo Fluido en VOD.",
   "releaseDate": "2026-12-01",
-  "releasedAt": "2026-12-02T04:47:50Z"
+  "releasedAt": "2026-12-02T05:18:37Z"
 }

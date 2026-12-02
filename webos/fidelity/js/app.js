@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.92";
+  var APP_VERSION = "3.1.93";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -2784,25 +2784,25 @@
     }
     if (!valid.length) valid = items.slice();
 
+    /* El banner sigue la curaduría del portal. La primera fila que entrega
+       getNextColumns (row 0) es la fila destacada, y el orden de sus títulos
+       es el que ve el espectador. Antes se sumaban +1050/+1020 a cuatro
+       títulos fijos (La Odisea, Contra el huracán...), y eso pisaba la
+       rotación real: el portal ya había movido La Odisea a "Películas TOP15"
+       y el banner la seguía mostrando primera. Sin esos extras, cuando el
+       portal cambia su fila destacada el banner cambia solo. */
     var row0 = (valid[0] && valid[0].row) ? String(valid[0].row).toLowerCase() : "";
 
-    var scored = [];
+    var curated = [];
+    var others = [];
     for (var j = 0; j < valid.length; j++) {
       var itm = valid[j];
       var row = String(itm.row || "").toLowerCase();
-      var titleLower = String(itm.title || itm.name || itm.alias || "").toLowerCase();
+      if (row0 && row === row0) {
+        curated.push(itm);
+        continue;
+      }
       var pScore = 0;
-
-      /* Prioridad 1: Curaduría oficial de XuperTV. La primera fila (row 0)
-         entregada por getNextColumns es la fila destacada curada por el portal. */
-      if (row0 && row === row0) pScore += 1000;
-
-      /* Prioridad 2: Títulos destacados de alto interés / estrenos virales recientes (ej. La Odisea) */
-      if (titleLower.indexOf("odisea") !== -1) pScore += 1050;
-      if (titleLower.indexOf("contra el huracan") !== -1 || titleLower.indexOf("contra el huracán") !== -1) pScore += 1020;
-      if (titleLower.indexOf("palomas negras") !== -1) pScore += 1020;
-      if (titleLower.indexOf("sacrificio") !== -1 && titleLower.indexOf("elegidos") !== -1) pScore += 1010;
-
       if (/top|clasificad/i.test(row)) pScore += 140;
       if (/estreno|teatral|cartelera|novedad/i.test(row)) pScore += 120;
       if (/2026/.test(row) || "2026" === String(itm.year)) pScore += 90;
@@ -2812,18 +2812,23 @@
       pScore += numScore * 6;
       var y = parseInt(itm.year, 10) || 0;
       if (y > 2000) pScore += (y - 2000) * 2;
-      scored.push({ item: itm, score: pScore });
+      others.push({ item: itm, score: pScore });
     }
 
-    scored.sort(function (a, b) {
+    others.sort(function (a, b) {
       return b.score - a.score;
     });
 
-    // Deduplicate scored items by base title, keeping only the most popular (highest scored)
+    /* Primero la fila curada en el orden del portal; después el resto por
+       puntaje, para completar el pool de rotación cuando hace falta. */
+    var ordered = curated.slice();
+    for (var oi = 0; oi < others.length; oi++) ordered.push(others[oi].item);
+
+    // Deduplicate by base title, keeping the first (curated) occurrence
     var pool = [];
     var seenBaseInPool = {};
-    for (var k = 0; k < scored.length; k++) {
-      var candItem = scored[k].item;
+    for (var k = 0; k < ordered.length; k++) {
+      var candItem = ordered[k];
       var bTitle = baseSeriesTitle(candItem.title || candItem.name || candItem.alias);
       if (bTitle && !seenBaseInPool[bTitle]) {
         seenBaseInPool[bTitle] = !0;

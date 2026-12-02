@@ -307,6 +307,34 @@ test("catalog nav labels keep singular accented names matching their sections", 
   assert.equal(/"PELICULA"/.test(app), false, "movies tab label must not be PELICULA");
 });
 
+test("hero selection follows the portal's first column instead of hardcoded titles", () => {
+  const context = { console };
+  vm.runInNewContext(
+    functionBody(app, "function baseSeriesTitle(", "function selectHeroItems(") +
+      functionBody(app, "function selectHeroItems(", "var ft = ["),
+    context
+  );
+  const items = [
+    { id: "1", title: "Venom", row: "Ciudad de los villanos", landscape: "x", score: "6.6" },
+    { id: "2", title: "Guasón", row: "Ciudad de los villanos", landscape: "x", score: "8.4" },
+    { id: "3", title: "Cruella", row: "Ciudad de los villanos", landscape: "x", score: "7.4" },
+    { id: "9", title: "La Odisea", row: "Películas TOP15 clasificadas", landscape: "x", score: "8.4" },
+    { id: "10", title: "Contra el huracán", row: "Películas TOP15 clasificadas", landscape: "x", score: "7.1" }
+  ];
+  const picked = vm.runInNewContext("selectHeroItems(items, 6)", { ...context, items });
+  assert.deepEqual(
+    Array.from(picked).map((item) => item.title),
+    ["Venom", "Guasón", "Cruella", "La Odisea", "Contra el huracán"]
+  );
+  // A curated row title always beats a higher-rated title from another row.
+  const mixed = [
+    { id: "1", title: "Filler", row: "Ciudad de los villanos", landscape: "x", score: "1" },
+    { id: "2", title: "La Odisea", row: "Películas TOP15 clasificadas", landscape: "x", score: "9.9" }
+  ];
+  const mixedPicked = vm.runInNewContext("selectHeroItems(mixed, 2)", { ...context, mixed });
+  assert.deepEqual(Array.from(mixedPicked).map((item) => item.title), ["Filler", "La Odisea"]);
+});
+
 test("hero carousel rotation only shows titles that are not already on screen", () => {
   const context = { console };
   vm.runInNewContext(
