@@ -4753,3 +4753,123 @@ div, section, span { outline: none; }
   pointer-events: none;
   transition: opacity 0.3s;
 }
+
+/* ------------------------------------------------------------------
+   Aviso de bienvenida: canal oficial de Telegram.
+   Se muestra una sola vez por televisor y desde Ajustes.
+   ------------------------------------------------------------------ */
+.dialog-telegram-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  background: rgba(0, 0, 0, 0.88);
+  display: none;
+  z-index: 120;
+}
+.dialog-telegram-overlay.is-active {
+  display: block;
+}
+.dialog-telegram-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  -webkit-transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%);
+  width: 1180px;
+  max-width: 92vw;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  padding: 44px;
+  box-sizing: border-box;
+  background: #181b20;
+  border-radius: 18px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.95);
+}
+.tg-qr {
+  -webkit-box-flex: 0;
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
+  width: 320px;
+  height: 320px;
+  padding: 14px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border-radius: 12px;
+}
+.tg-qr img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: -webkit-optimize-contrast;
+}
+.tg-info {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 44px;
+}
+.tg-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: #2aabee;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+}
+.tg-title {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #ffffff;
+}
+.tg-text {
+  font-size: 21px;
+  line-height: 1.45;
+  color: #b8bec6;
+  margin-top: 14px;
+}
+.tg-link {
+  font-size: 20px;
+  color: #2aabee;
+  margin-top: 14px;
+  word-break: break-all;
+}
+.tg-actions {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  margin-top: 30px;
+}
+.tg-btn {
+  min-width: 190px;
+  height: 62px;
+  padding: 0 28px;
+  margin-right: 18px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 22px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #ffffff;
+}
+.tg-btn-primary {
+  background: #2aabee;
+}
+.tg-btn-secondary {
+  background: rgba(255, 255, 255, 0.12);
+}
+.tg-btn.is-focused {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}
