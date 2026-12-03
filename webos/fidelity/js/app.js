@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.100";
+  var APP_VERSION = "3.1.101";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -4891,15 +4891,25 @@
     if (!el || !window.DialogManager) return;
     if (window.DialogManager.isOpen("telegramDialog")) return;
     /* En un televisor no hay un navegador fiable donde abrir el enlace: el QR
-       es el único camino real, así que el diálogo solo tiene "Entendido". */
-    var closeBtn = el.querySelector("#tg-btn-close");
-    if (closeBtn)
-      closeBtn._activate = function () {
+       es el único camino real, así que el diálogo solo tiene "Entendido" y una
+       X arriba a la derecha. La X va primero en el orden de foco para que un
+       simple OK cierre el aviso aunque el botón grande no se vea. */
+    var closeBtn = el.querySelector("#tg-btn-close"),
+      xBtn = el.querySelector("#tg-btn-x"),
+      closeDialog = function () {
         window.DialogManager.close("telegramDialog");
       };
+    if (closeBtn) {
+      closeBtn._activate = closeDialog;
+      closeBtn.onclick = closeDialog;
+    }
+    if (xBtn) {
+      xBtn._activate = closeDialog;
+      xBtn.onclick = closeDialog;
+    }
     window.DialogManager.open("telegramDialog", el, {
       returnFocus: X.focus,
-      initialFocus: closeBtn,
+      initialFocus: xBtn || closeBtn,
       fallbackFocus: function () {
         return X.focus || firstFocusable();
       },

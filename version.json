@@ -1,10 +1,10 @@
 {
-  "version": "3.1.100",
+  "version": "3.1.101",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.100/com.webosflux.xuptertv.fidelity_3.1.100_all.ipk",
-  "sha256": "7B200AFFF1EAC3A074E8C6CC879164B2E0BF777E9CDDDB6A7F78BB13D2F6D35E",
-  "changelog": "v3.1.100: Aviso de bienvenida con el canal oficial de Telegram. Al entrar por primera vez, la app muestra un cartel con el QR del canal oficial y el mensaje de que XuperTV es 100% gratis, para que nadie pague a revendedores ni termine en grupos falsos; se muestra una sola vez por televisor y queda disponible en Ajustes > Canal oficial de Telegram. Incluye además el arreglo de raíz del auto-avance de series de la 3.1.99: toda terminación después de los primeros 60 segundos avanza al siguiente capítulo, solo se reconecta si el corte ocurre al arrancar, el siguiente episodio nunca puede ser el que acaba de terminar y el anti-rebote vence a los 90 segundos con aviso al espectador. Mantiene todo lo de 3.1.98 y anteriores.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.101/com.webosflux.xuptertv.fidelity_3.1.101_all.ipk",
+  "sha256": "3c9c8487f89050f4dbef976be999c66aa1b0c4abbf11b1524a5f8c24d19744d9",
+  "changelog": "v3.1.101: El aviso del canal oficial de Telegram ahora se cierra con una X arriba a la derecha, que además recibe el foco al abrirse, así que un simple OK lo cierra en cualquier televisor. Se mantiene el botón Entendido y también se cierra con la tecla Atrás. Corrige el caso reportado en algunas TVs donde el aviso quedaba sin forma de quitarlo. Mantiene todo lo de 3.1.100 y anteriores.",
   "releaseDate": "2026-12-03",
-  "releasedAt": "2026-12-03T12:00:00Z"
+  "releasedAt": "2026-12-03T16:00:00Z"
 }

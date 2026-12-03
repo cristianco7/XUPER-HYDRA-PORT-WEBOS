@@ -4873,3 +4873,24 @@ div, section, span { outline: none; }
   outline: 3px solid #ffffff;
   outline-offset: 3px;
 }
+.tg-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 34px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+.tg-close.is-focused {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+  background: rgba(255, 255, 255, 0.24);
+}
