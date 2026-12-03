@@ -601,8 +601,8 @@ test("logo mark ships with the app and is referenced by both headers", () => {
   assert.match(app, /images\/logo-mark\.png/);
 });
 
-function runQnOnce({ metadataDuration, playerDuration, currentTime }) {
-  const episodes = [
+function qnHarness(options) {
+  const episodes = options.episodes || [
     { id: "ep1", number: 1 },
     { id: "ep2", number: 2 },
   ];
@@ -611,85 +611,127 @@ function runQnOnce({ metadataDuration, playerDuration, currentTime }) {
     title: "Serie",
     seasonId: "series1",
     episodes,
-    seasons: [{ id: "series1", number: 1 }],
+    seasons: options.seasons || [{ id: "series1", number: 1, _episodes: episodes }],
   };
+  const clock = { now: 1700000000000 };
   const harness = {
     next: null,
     reconnects: 0,
+    advances: 0,
+    clock,
+    item,
+    Date: { now: () => clock.now },
     X: {
       playerItem: item,
-      playerEpisode: episodes[0],
+      playerEpisode: options.current || episodes[0],
       screen: "player",
       playerSeasonIndex: 0,
       detailSeason: 0,
       resumePosition: 0,
     },
-    xe: { currentTime, duration: playerDuration },
-    br: false,
+    xe: { currentTime: options.currentTime, duration: options.playerDuration },
+    br: !!options.br,
     Cr: 0,
     console: { warn() {}, log() {} },
     x: () => true,
-    Hr: () => metadataDuration,
-    Vn: () => [{ id: "series1", number: 1, _episodes: episodes }],
+    Vn: options.Vn || (() => item.seasons),
     sr: () => { harness.reconnects += 1; },
+    Hn: options.Hn || (() => {}),
     jr() {},
     showLoadingBackdrop() {},
-    $n: (entry, episode) => { harness.next = episode; },
+    $n: (entry, episode) => { harness.advances += 1; harness.next = episode; },
   };
-  const source =
-    functionBody(app, 'var autoNextKey = "";', "function Jn(") + "\nQn();";
-  vm.runInNewContext(source, harness);
   return harness;
 }
 
-test("episode auto-advance survives a longer portal duration", () => {
-  // Real end: the video knows it ended, but the portal metadata says 45 min
-  // while the file lasts 40 min. The old guard reconnected the same episode.
-  const ended = runQnOnce({
-    metadataDuration: 2700,
-    playerDuration: 2400,
+function qnSource() {
+  return functionBody(app, 'var autoNextKey = "",', "function Jn(") + "\nQn();";
+}
+
+test("episode auto-advance advances on a real end even when the portal duration disagrees", () => {
+  // The portal says 45 min while the file lasts 40 min. The old guard compared
+  // positions and replayed the same episode forever.
+  const ended = qnHarness({
     currentTime: 2398,
+    playerDuration: 2400,
   });
+  vm.runInNewContext(qnSource(), ended);
   assert.equal(ended.next && ended.next.id, "ep2", "must advance to the next episode");
   assert.equal(ended.reconnects, 0, "a real end must not reconnect");
-
-  const reconnects = runQnOnce({
-    metadataDuration: 2700,
-    playerDuration: 2400,
-    currentTime: 300,
-  });
-  assert.equal(reconnects.next, null, "a mid-episode drop must not advance");
-  assert.equal(reconnects.reconnects, 1, "a mid-episode drop must reconnect once");
 });
 
-test("episode auto-advance ends after a repeated short end", () => {
-  // Relay fMP4 without real duration and portal metadata in milliseconds:
-  // the first short end reconnects, the second one at the same point advances.
-  const episodes = [{ id: "ep1", number: 1 }, { id: "ep2", number: 2 }];
-  const item = { id: "series1", seasonId: "series1", episodes, seasons: [{ id: "series1", number: 1 }] };
-  const harness = {
-    next: null,
-    reconnects: 0,
-    X: { playerItem: item, playerEpisode: episodes[0], screen: "player", playerSeasonIndex: 0, detailSeason: 0, resumePosition: 0 },
-    xe: { currentTime: 2100, duration: Infinity },
+test("episode auto-advance ignores millisecond metadata and missing real duration", () => {
+  // Relay fMP4 without a finite duration and portal metadata in milliseconds:
+  // an end past 60 s is a real end, never a reconnect.
+  const ended = qnHarness({
+    currentTime: 2100,
+    playerDuration: Infinity,
     br: true,
-    Cr: 0,
-    console: { warn() {}, log() {} },
-    x: () => true,
-    Hr: () => 2700000,
-    Vn: () => [{ id: "series1", number: 1, _episodes: episodes }],
-    sr: () => { harness.reconnects += 1; },
-    jr() {},
-    showLoadingBackdrop() {},
-    $n: (entry, episode) => { harness.next = episode; },
-  };
-  vm.runInNewContext(functionBody(app, 'var autoNextKey = "";', "function Jn(") + "\nQn();", harness);
-  assert.equal(harness.next, null, "first short end must reconnect, not advance");
-  assert.equal(harness.reconnects, 1);
+  });
+  vm.runInNewContext(qnSource(), ended);
+  assert.equal(ended.next && ended.next.id, "ep2", "must advance to the next episode");
+  assert.equal(ended.reconnects, 0, "an end past 60 s must not reconnect");
+});
 
-  harness.xe.currentTime = 2102;
-  vm.runInNewContext("Qn();", harness);
-  assert.equal(harness.next && harness.next.id, "ep2", "second short end must advance");
+test("episode auto-advance reconnects only an end in the first 60 seconds", () => {
+  const shortEnd = qnHarness({ currentTime: 12, playerDuration: 2400 });
+  vm.runInNewContext(qnSource(), shortEnd);
+  assert.equal(shortEnd.next, null, "a cut right at the start must not advance");
+  assert.equal(shortEnd.reconnects, 1, "a cut right at the start reconnects once");
+
+  shortEnd.xe.currentTime = 13;
+  vm.runInNewContext("Qn();", shortEnd);
+  assert.equal(shortEnd.next && shortEnd.next.id, "ep2", "the second ending must advance");
+  assert.equal(shortEnd.reconnects, 1, "the same episode reconnects at most once");
+});
+
+test("episode auto-advance never picks the episode that just ended", () => {
+  const episodes = [
+    { id: "ep1", number: 1 },
+    { id: "ep1", number: 1 },
+    { id: "ep2", number: 2 },
+  ];
+  const ended = qnHarness({ episodes, currentTime: 2398, playerDuration: 2400 });
+  vm.runInNewContext(qnSource(), ended);
+  assert.equal(ended.next && ended.next.id, "ep2", "duplicate entries of the current episode are skipped");
+});
+
+test("episode auto-advance retries after the 90 second repeat guard", () => {
+  const ended = qnHarness({ currentTime: 2398, playerDuration: 2400 });
+  vm.runInNewContext(qnSource(), ended);
+  assert.equal(ended.advances, 1);
+
+  ended.next = null;
+  vm.runInNewContext("Qn();", ended);
+  assert.equal(ended.advances, 1, "a duplicate ended is ignored for 90 s");
+
+  ended.clock.now += 90001;
+  vm.runInNewContext("Qn();", ended);
+  assert.equal(ended.advances, 2, "after 90 s the advance is retried");
+  assert.equal(ended.next && ended.next.id, "ep2");
+});
+
+test("next-season branch skips an entry equal to the current episode", () => {
+  const episodes = [
+    { id: "ep2", number: 2 },
+  ];
+  const seasons = [
+    { id: "series1", number: 1, _episodes: episodes },
+    { id: "series2", number: 2 },
+  ];
+  const ended = qnHarness({
+    episodes,
+    seasons,
+    current: episodes[0],
+    currentTime: 2398,
+    playerDuration: 2400,
+    Hn: (entry, season, done) => done([
+      { id: "ep2", number: 2 },
+      { id: "ep3", number: 3 },
+    ]),
+  });
+  vm.runInNewContext(qnSource(), ended);
+  assert.equal(ended.next && ended.next.id, "ep3", "the next season must start after the current episode");
 });
 
 test("all local assets use the app release version for cache busting", () => {

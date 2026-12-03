@@ -1,10 +1,10 @@
 {
-  "version": "3.1.98",
+  "version": "3.1.100",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.98/com.webosflux.xuptertv.fidelity_3.1.98_all.ipk",
-  "sha256": "C88C8EFD4233AE16F2CD86672F8863CDC9077F76DA5DB881CE28728ACC74DF25",
-  "changelog": "v3.1.98: Corrige el auto-avance de series. Al terminar un capítulo la app lo repetía en lugar de pasar al siguiente: el guardián de fin prematuro comparaba la posición con la duración informada por el portal, que puede ser más larga que el archivo real (redondeada, de la serie completa o en milisegundos). Ahora manda la duración real del video, los metadatos en milisegundos se normalizan y una segunda terminación corta del mismo capítulo se considera el final real, así que avanza siempre al siguiente episodio. Mantiene todo lo de 3.1.97 y anteriores.",
-  "releaseDate": "2026-12-02",
-  "releasedAt": "2026-12-02T20:00:00Z"
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.100/com.webosflux.xuptertv.fidelity_3.1.100_all.ipk",
+  "sha256": "7B200AFFF1EAC3A074E8C6CC879164B2E0BF777E9CDDDB6A7F78BB13D2F6D35E",
+  "changelog": "v3.1.100: Aviso de bienvenida con el canal oficial de Telegram. Al entrar por primera vez, la app muestra un cartel con el QR del canal oficial y el mensaje de que XuperTV es 100% gratis, para que nadie pague a revendedores ni termine en grupos falsos; se muestra una sola vez por televisor y queda disponible en Ajustes > Canal oficial de Telegram. Incluye además el arreglo de raíz del auto-avance de series de la 3.1.99: toda terminación después de los primeros 60 segundos avanza al siguiente capítulo, solo se reconecta si el corte ocurre al arrancar, el siguiente episodio nunca puede ser el que acaba de terminar y el anti-rebote vence a los 90 segundos con aviso al espectador. Mantiene todo lo de 3.1.98 y anteriores.",
+  "releaseDate": "2026-12-03",
+  "releasedAt": "2026-12-03T12:00:00Z"
 }

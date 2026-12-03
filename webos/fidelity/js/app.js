@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.98";
+  var APP_VERSION = "3.1.100";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -1164,6 +1164,12 @@
         group: "Aplicación",
       },
       {
+        id: "telegram",
+        label: "Canal oficial de Telegram",
+        desc: "Comunidad y avisos de XuperTV",
+        group: "Aplicación",
+      },
+      {
         id: "playback",
         label: "Configuración global",
         desc: "Subtítulos y preferencias",
@@ -1221,6 +1227,8 @@
         '<svg viewBox="0 0 32 32"><path d="M6 4h15l5 5v19H6z"/><path d="M20 4v6h6M10 16h12M10 21h8"/></svg>',
       about:
         '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M16 14v8M16 10h.1"/></svg>',
+      telegram:
+        '<svg viewBox="0 0 32 32"><path d="M27 6L3 15l7 2.5L22 9l-9 10.5L13 27l4-5 6 3z"/></svg>',
     },
     X = {
       screen: "welcome",
@@ -2777,6 +2785,9 @@
       var r = t("screen-home");
       r && r.classList.add("is-rail-open");
     } catch (e) { }
+    /* Aviso de bienvenida con el canal oficial de Telegram: una sola vez por
+       televisor, cuando la app ya está en Home. */
+    setTimeout(maybeShowTelegramNotice, 1800);
   }
   function baseSeriesTitle(t) {
     if (!t) return "";
@@ -4857,6 +4868,57 @@
         }
       }
     }
+  }
+  /* Aviso de bienvenida con el canal oficial de Telegram. Muchos usuarios
+     instalan la app desde revendedores y no conocen el canal real; se muestra
+     una sola vez por televisor y queda accesible desde Ajustes. */
+  var TELEGRAM_SEEN_KEY = "xuper_telegram_notice_v1",
+    telegramNoticeTries = 0;
+  function telegramIsSeen() {
+    try {
+      return !!localStorage.getItem(TELEGRAM_SEEN_KEY);
+    } catch (e) {
+      return false;
+    }
+  }
+  function telegramMarkSeen() {
+    try {
+      localStorage.setItem(TELEGRAM_SEEN_KEY, "1");
+    } catch (e) { }
+  }
+  function openTelegramDialog() {
+    var el = t("dialog-telegram");
+    if (!el || !window.DialogManager) return;
+    if (window.DialogManager.isOpen("telegramDialog")) return;
+    /* En un televisor no hay un navegador fiable donde abrir el enlace: el QR
+       es el único camino real, así que el diálogo solo tiene "Entendido". */
+    var closeBtn = el.querySelector("#tg-btn-close");
+    if (closeBtn)
+      closeBtn._activate = function () {
+        window.DialogManager.close("telegramDialog");
+      };
+    window.DialogManager.open("telegramDialog", el, {
+      returnFocus: X.focus,
+      initialFocus: closeBtn,
+      fallbackFocus: function () {
+        return X.focus || firstFocusable();
+      },
+      onClose: telegramMarkSeen,
+    });
+  }
+  function maybeShowTelegramNotice() {
+    if (telegramIsSeen()) return;
+    if ("home" !== X.screen) return;
+    /* Si el diálogo de actualización u otro modal está abierto, se reintenta
+       más tarde: nunca se pisa un aviso en curso. */
+    if (window.DialogManager && window.DialogManager.isOpen()) {
+      if (telegramNoticeTries < 3) {
+        telegramNoticeTries++;
+        setTimeout(maybeShowTelegramNotice, 6000);
+      }
+      return;
+    }
+    openTelegramDialog();
   }
   var ta = [
     "https://raw.githubusercontent.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/main/version.json",
@@ -8271,6 +8333,12 @@
         (l._index = r),
         (l._activate = (function (e) {
           return function () {
+            /* El canal de Telegram abre el aviso con el QR en vez de un panel
+               lateral, así el enlace queda a mano cuando lo necesiten. */
+            if ("telegram" === j[e].id) {
+              openTelegramDialog();
+              return;
+            }
             Ua(e, !0);
           };
         })(r)),
@@ -10976,146 +11044,146 @@
       ke &&
       (ke.classList.remove("is-active"), (ke.style.backgroundImage = "")));
   }
-  var autoNextKey = "";
-  /* Guardián de fin prematuro. El portal puede informar una duración mayor que
-     la del archivo real (redondeada, de la serie completa o en milisegundos).
-     Cuando el capítulo terminaba de verdad, ese desfase hacía creer que la
-     conexión se había cortado: se reconectaba el mismo capítulo en el final y
-     el ciclo se repetía sin avanzar nunca. Ahora manda la duración real del
-     <video> y una segunda terminación corta del mismo capítulo se considera el
-     final legítimo. */
-  var prematureEndKey = "",
-    prematureEndRetries = 0,
-    prematureEndPos = -1;
+  var autoNextKey = "",
+    autoNextAt = 0;
+  /* Guardián de fin de capítulo. El portal puede informar una duración
+     distinta de la del archivo real (redondeada, de la serie completa o en
+     milisegundos) y, al compararla con la posición, el "ended" legítimo
+     parecía un corte de CDN: se reconectaba el mismo capítulo una y otra vez
+     y el espectador tenía que pasar de capítulo a mano. Ahora un "ended" más
+     allá de los primeros segundos es el final: solo se reconecta el capítulo
+     cuando termina en los primeros 60 s (señal cortada al arrancar) y como
+     máximo una vez por capítulo. */
+  var prematureEndKey = "";
+  function sameEpisode(a, b) {
+    if (!a) return true;
+    if (!b) return false;
+    if (a.id != null && b.id != null && String(a.id) === String(b.id)) return true;
+    if (a.number != null && b.number != null && String(a.number) === String(b.number))
+      return true;
+    return false;
+  }
   function Qn() {
     var e = X.playerItem;
-    if (e && x(e) && "player" === X.screen) {
-      /* Protección 1: No cambiar de capítulo si el video no terminó de verdad.
-         Si el CDN o relay se desconectó a mitad del capítulo, el navegador dispara 'ended'
-         porque se cerró la conexión HTTP. En ese caso NO se debe cambiar de capítulo,
-         sino reconectar la emisión en el segundo actual. */
-      var cur = 0,
-        dur = Hr(),
-        playerDur = 0;
-      if (xe) {
-        cur = br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0;
-        playerDur =
-          isFinite(xe.duration) && xe.duration > 0 ? xe.duration : 0;
-      }
-      /* Más de 100000 s (27 h) no es un capítulo ni una película: el portal
-         entregó la duración en milisegundos. */
-      if (!playerDur && dur > 1e5) dur = dur / 1e3;
-      /* Si el reproductor conoce la duración real del archivo, es la única
-         referencia fiable: los metadatos del portal pueden ser más largos. */
-      if (playerDur > 60) dur = playerDur;
-      if (dur > 60 && cur < Math.min(dur * 0.95, dur - 30)) {
-        var guardKey =
-          String(e.id || "") +
-          "|" +
-          String((X.playerEpisode && X.playerEpisode.id) || "");
-        var sameShortEnd =
-          guardKey === prematureEndKey &&
-          prematureEndPos >= 0 &&
-          Math.abs(cur - prematureEndPos) < 15;
-        if (
-          !sameShortEnd &&
-          !(guardKey === prematureEndKey && prematureEndRetries >= 2)
-        ) {
-          if (guardKey !== prematureEndKey) {
-            prematureEndRetries = 0;
-          }
-          prematureEndKey = guardKey;
-          prematureEndPos = cur;
-          prematureEndRetries++;
-          console.warn(
-            "[vod] onended prematuro a los " +
-              Math.round(cur) +
-              "s de " +
-              Math.round(dur) +
-              "s. Reconectando capítulo actual..."
-          );
-          if (cur > 3) {
-            X.resumePosition = Math.floor(cur);
-          }
-          jr("Reconectando vídeo…");
-          sr();
-          return;
-        }
-        console.warn(
-          "[vod] el capítulo volvió a terminar en el mismo punto; es el final real, se avanza"
-        );
-      }
-      var t =
-        String(e.id || "") + "|" + String((X.playerEpisode && X.playerEpisode.id) || "");
-      if (t && t === autoNextKey) {
-        console.warn("[vod] Bloqueado salto repetido para capítulo " + t);
-        return;
-      }
-      /* Si el capítulo actual no aparece en la lista (ids que llegan como
-         número en un payload y como texto en otro), el auto-avance se quedaba
-         en silencio. Se compara como texto con guarda de undefined y se
-         avisa al espectador si de verdad no hay forma de ubicarlo. */
-      var a = (function (e) {
-        var t = Vn(e),
-          a = t[X.playerSeasonIndex] || t[0];
-        return a
-          ? a.id === (e.seasonId || e.id) && e.episodes && e.episodes.length
-            ? e.episodes
-            : a._episodes || []
-          : [];
-      })(e);
-      if (!a.length && e.episodes && e.episodes.length) a = e.episodes;
-      var i = X.playerEpisode,
-        n = -1,
-        r = 0;
-      for (; r < a.length; r++) {
-        var sameId =
-            a[r].id != null && i && i.id != null &&
-            String(a[r].id) === String(i.id),
-          sameNum =
-            a[r].number != null && i && i.number != null &&
-            String(a[r].number) === String(i.number);
-        if (i && (sameId || sameNum)) {
-          n = r;
-          break;
-        }
-      }
-      if (n < 0) {
-        console.warn("[vod] capítulo actual fuera de la lista; no se puede avanzar");
-        jr("No se pudo identificar el siguiente capítulo");
-        return;
-      }
-      /* Se marca recién cuando ya hay destino confirmado: antes un intento
-         fallido bloqueaba cualquier reintento. */
-      autoNextKey = t;
-      if (!(n < 0))
-        if (
-          (showLoadingBackdrop(e, "El siguiente capítulo se está<br>cargando..."),
-            n + 1 < a.length)
-        )
-          $n(e, a[n + 1]);
-        else {
-          var o = Vn(e),
-            s = (X.playerSeasonIndex || 0) + 1,
-            l = o[s];
-          if (l) {
-            var d = i;
-            Hn(e, l, function (t) {
-              X.playerItem === e &&
-                X.playerEpisode === d &&
-                "player" === X.screen &&
-                (t && t.length
-                  ? ((X.detailSeason = s),
-                    (X.playerSeasonIndex = s),
-                    (e.seasonId = l.id || e.seasonId),
-                    (e.episodes = t),
-                    (l._episodes = t),
-                    $n(e, t[0]))
-                  : (jr("No hay más capítulos"), Gn()));
-            });
-          } else (jr("No hay más capítulos"), Gn());
-        }
+    if (!e || !x(e) || "player" !== X.screen) return;
+    var cur = 0;
+    if (xe) cur = br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0;
+    /* La clave incluye el número cuando el episodio llega sin id: si solo se
+       usara el id, todos los capítulos de la serie compartirían la misma
+       clave y el anti-rebote los trataría como un "ended" duplicado. */
+    var currentEpisode = X.playerEpisode,
+      episodeTag = "";
+    if (currentEpisode) {
+      if (currentEpisode.id != null && currentEpisode.id !== "")
+        episodeTag = String(currentEpisode.id);
+      else if (currentEpisode.number != null)
+        episodeTag = "n" + String(currentEpisode.number);
     }
+    var episodeKey = String(e.id || "") + "|" + episodeTag;
+    /* Un "ended" en los primeros segundos es una conexión cortada, no el
+       final. Se reintenta una sola vez; nunca se repite el capítulo entero. */
+    if (cur > 0 && cur < 60 && prematureEndKey !== episodeKey) {
+      prematureEndKey = episodeKey;
+      X.resumePosition = Math.floor(cur);
+      console.warn(
+        "[vod] onended prematuro a los " +
+          Math.round(cur) +
+          "s. Reconectando capítulo actual..."
+      );
+      jr("Reconectando vídeo…");
+      sr();
+      return;
+    }
+    /* Un "ended" duplicado del mismo capítulo no debe dejar la serie trabada.
+       Se ignora solo durante 90 s; después se vuelve a intentar el avance. */
+    if (
+      episodeKey &&
+      episodeKey === autoNextKey &&
+      Date.now() - autoNextAt < 9e4
+    ) {
+      console.warn("[vod] Bloqueado salto repetido para capítulo " + episodeKey);
+      jr("No se pudo avanzar al siguiente capítulo");
+      return;
+    }
+    /* Si el capítulo actual no aparece en la lista (ids que llegan como
+       número en un payload y como texto en otro), el auto-avance se quedaba
+       en silencio. Se compara como texto con guarda de undefined y se
+       avisa al espectador si de verdad no hay forma de ubicarlo. */
+    var list = (function (e) {
+      var t = Vn(e),
+        a = t[X.playerSeasonIndex] || t[0];
+      return a
+        ? a.id === (e.seasonId || e.id) && e.episodes && e.episodes.length
+          ? e.episodes
+          : a._episodes || []
+        : [];
+    })(e);
+    if (!list.length && e.episodes && e.episodes.length) list = e.episodes;
+    var current = X.playerEpisode,
+      index = -1,
+      r = 0;
+    for (; r < list.length; r++)
+      if (sameEpisode(list[r], current)) {
+        index = r;
+        break;
+      }
+    if (index < 0) {
+      console.warn("[vod] capítulo actual fuera de la lista; no se puede avanzar");
+      jr("No se pudo identificar el siguiente capítulo");
+      return;
+    }
+    /* El "siguiente" nunca puede ser el capítulo que acaba de terminar: si la
+       réplica del portal trae entradas duplicadas o el orden de temporadas no
+       coincide, se salta cualquier entrada equivalente al actual. */
+    var next = -1,
+      k = index + 1;
+    for (; k < list.length; k++)
+      if (!sameEpisode(list[k], current)) {
+        next = k;
+        break;
+      }
+    /* Se marca recién cuando ya hay destino confirmado: antes un intento
+       fallido bloqueaba cualquier reintento. */
+    autoNextKey = episodeKey;
+    autoNextAt = Date.now();
+    if (next >= 0) {
+      showLoadingBackdrop(e, "El siguiente capítulo se está<br>cargando...");
+      $n(e, list[next]);
+      return;
+    }
+    var seasons = Vn(e),
+      seasonIndex = (X.playerSeasonIndex || 0) + 1,
+      season = seasons[seasonIndex];
+    if (!season) {
+      jr("No hay más capítulos");
+      Gn();
+      return;
+    }
+    showLoadingBackdrop(e, "El siguiente capítulo se está<br>cargando...");
+    var previous = current;
+    Hn(e, season, function (episodes) {
+      X.playerItem === e &&
+        X.playerEpisode === previous &&
+        "player" === X.screen &&
+        (episodes && episodes.length
+          ? (function () {
+              var first = 0;
+              while (first < episodes.length && sameEpisode(episodes[first], previous))
+                first++;
+              if (first >= episodes.length) {
+                jr("No hay más capítulos");
+                Gn();
+                return;
+              }
+              X.detailSeason = seasonIndex;
+              X.playerSeasonIndex = seasonIndex;
+              e.seasonId = season.id || e.seasonId;
+              e.episodes = episodes;
+              season._episodes = episodes;
+              $n(e, episodes[first]);
+            })()
+          : (jr("No hay más capítulos"), Gn()));
+    });
   }
   function Jn(e) {
     if (de)
