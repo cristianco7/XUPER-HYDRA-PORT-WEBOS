@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.98";
+  var APP_VERSION = "3.1.99";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13321,7 +13321,13 @@
               Hr(),
               !0
             );
-          if ("vod" === X.playerMode && !vodUserPaused && "player" === X.screen && !X.streamError) {
+          /* Al terminar el archivo el navegador dispara "pause" justo antes
+             de "ended". Reanudar ahí rebobina el vídeo a 0 (play() sobre un
+             medio terminado vuelve al inicio): "ended" leía la posición 0, el
+             guardián de fin prematuro lo tomaba por un corte y el capítulo se
+             repetía desde el principio. Con el vídeo terminado no se reanuda
+             y "ended" decide el auto-avance. */
+          if ("vod" === X.playerMode && !vodUserPaused && "player" === X.screen && !X.streamError && !xe.ended) {
             Pr("Cargando buffer…");
             try {
               var pr = xe.play();

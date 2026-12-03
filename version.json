@@ -1,10 +1,10 @@
 {
-  "version": "3.1.98",
+  "version": "3.1.99",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.98/com.webosflux.xuptertv.fidelity_3.1.98_all.ipk",
-  "sha256": "C88C8EFD4233AE16F2CD86672F8863CDC9077F76DA5DB881CE28728ACC74DF25",
-  "changelog": "v3.1.98: Corrige el auto-avance de series. Al terminar un capítulo la app lo repetía en lugar de pasar al siguiente: el guardián de fin prematuro comparaba la posición con la duración informada por el portal, que puede ser más larga que el archivo real (redondeada, de la serie completa o en milisegundos). Ahora manda la duración real del video, los metadatos en milisegundos se normalizan y una segunda terminación corta del mismo capítulo se considera el final real, así que avanza siempre al siguiente episodio. Mantiene todo lo de 3.1.97 y anteriores.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.99/com.webosflux.xuptertv.fidelity_3.1.99_all.ipk",
+  "sha256": "17F2FF64203FACCADCE48DB543BE354191BFDE16ACA2BC2BA73380A3F04A1CF0",
+  "changelog": "v3.1.99: Corrige que el capítulo de una serie volviera a empezar desde el principio al terminar en lugar de pasar al siguiente. Al llegar al final del archivo el reproductor emite una pausa justo antes de terminar; la reanudación automática de pausas involuntarias (3.1.80) reanudaba también esa pausa, lo que rebobinaba el vídeo a 0, y el auto-avance creía que la conexión se había cortado al principio. Ahora un vídeo terminado no se reanuda y el auto-avance pasa al siguiente capítulo. Las pausas involuntarias a mitad de capítulo se siguen reanudando igual. Mantiene todo lo de 3.1.98 y anteriores.",
   "releaseDate": "2026-12-02",
-  "releasedAt": "2026-12-02T20:00:00Z"
+  "releasedAt": "2026-12-03T02:55:00Z"
 }

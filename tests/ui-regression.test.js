@@ -692,6 +692,44 @@ test("episode auto-advance ends after a repeated short end", () => {
   assert.equal(harness.next && harness.next.id, "ep2", "second short end must advance");
 });
 
+function runVodPause({ ended }) {
+  const start = app.indexOf("(xe.onpause = function () {");
+  const end = app.indexOf("(xe.onplay = function () {", start);
+  assert.ok(start !== -1 && end !== -1, "missing the player pause handler");
+  const handler = app.slice(start, end).trim().replace(/,$/, "");
+  const harness = {
+    plays: 0,
+    paused: 0,
+    xe: { ended, currentTime: 1370.2, play() { harness.plays += 1; } },
+    X: { playerMode: "vod", screen: "player", streamError: "" },
+    vodUserPaused: false,
+    vodPauseTime: 0,
+    br: "",
+    Cr: 0,
+    wr: false,
+    Date,
+    setTimeout,
+    sn() {},
+    Hr: () => 1370.2,
+    Pr() {},
+    ri() {},
+    si: (state) => { if (state === "pause") harness.paused += 1; },
+  };
+  vm.runInNewContext(handler + ";\nxe.onpause();", harness);
+  return harness;
+}
+
+test("the end-of-file pause does not rewind the episode before ended", () => {
+  // Browsers fire "pause" right before "ended". Resuming there rewinds to 0 and
+  // the ended handler restarted the same episode instead of advancing.
+  const atEnd = runVodPause({ ended: true });
+  assert.equal(atEnd.plays, 0, "a finished video must not be resumed");
+  assert.equal(atEnd.paused, 1, "a finished video takes the normal pause path");
+
+  const midStream = runVodPause({ ended: false });
+  assert.equal(midStream.plays, 1, "an involuntary mid-episode pause still resumes");
+});
+
 test("all local assets use the app release version for cache busting", () => {
   const version = JSON.parse(read("version.json")).version;
   const appVersion = read("webos/fidelity/appinfo.json").match(/"version"\s*:\s*"([^"]+)"/);
