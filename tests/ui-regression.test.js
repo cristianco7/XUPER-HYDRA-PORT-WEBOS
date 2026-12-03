@@ -749,3 +749,138 @@ test("all local assets use the app release version for cache busting", () => {
     assert.equal(assetVersion, version);
   }
 });
+
+function resumeHarness() {
+  const helpers =
+    functionBody(app, "function episodeResumeTag(", "function setResumePosition(") +
+    functionBody(app, "function setResumePosition(", "function sameEpisode(");
+  const start = app.indexOf("function Qr(e, t) {");
+  const end = app.indexOf("var i = { contentId: e.id");
+  assert.ok(start !== -1 && end > start, "Qr resume decision must stay extractable");
+
+  // Reproduce only the resume decision as shipped: the owner guard plus the
+  // per-episode history lookup, before Qr builds its resolve payload.
+  const decision =
+    'var resumePositionEpisodeTag = "";\n' +
+    helpers +
+    app.slice(start, end) +
+    "\nreturn X.resumePosition;\n  }\n  return i();\n}\n";
+
+  const context = {
+    X: { resumePosition: 0, playerEpisode: null },
+    Q: { history: [] },
+    yr: 0,
+    x(item) {
+      return !!(item && item.isSeries);
+    },
+    String,
+    Math,
+    Number,
+    console,
+  };
+  vm.runInNewContext(decision, context);
+
+  const open = (item, openingEpisode, history, seed) => {
+    context.X.resumePosition = 0;
+    context.resumePositionEpisodeTag = "";
+    context.X.playerEpisode = openingEpisode;
+    context.Q.history = history;
+    if (seed) context.setResumePosition(seed.pos, seed.owner);
+    context.Qr(item, null);
+    return context.X.resumePosition;
+  };
+
+  return { context, open };
+}
+
+test("a stored resume position only applies to the episode that owns it", () => {
+  const { context, open } = resumeHarness();
+  const epA = { id: "epA", number: 1 };
+  const epB = { id: "epB", number: 2 };
+  const series = { id: "series1", isSeries: true, episodes: [epA, epB] };
+  const movie = { id: "movie1", isSeries: false };
+
+  // Episode A's own saved position is applied when episode A opens.
+  assert.equal(
+    open(series, epA, [{ id: "series1", episodeId: "epA", position: 900, duration: 2400 }], {
+      pos: 0,
+      owner: null,
+    }),
+    900,
+    "episode A must resume from its own saved position"
+  );
+
+  // A stale session-wide value owned by episode A must not leak into episode B.
+  assert.equal(
+    open(series, epB, [{ id: "series1", episodeId: "epA", position: 900, duration: 2400 }], {
+      pos: 900,
+      owner: { id: "epA" },
+    }),
+    0,
+    "episode B must start at 0 instead of inheriting episode A's position"
+  );
+
+  // Movies have no episodes and keep resuming exactly as before.
+  assert.equal(
+    open(movie, null, [{ id: "movie1", position: 1200, duration: 7200 }], {
+      pos: 0,
+      owner: null,
+    }),
+    1200,
+    "a movie must still resume from its saved position"
+  );
+
+  // Consumers (onloadedmetadata seek and relay start=) gate on the same owner
+  // check, so a re-armed stale value still cannot move the wrong episode.
+  context.setResumePosition(900, { id: "epA" });
+  assert.equal(context.resumeOwnedBy(epA), true, "episode A owns its position");
+  assert.equal(
+    context.resumeOwnedBy(epB),
+    false,
+    "episode B must not consume episode A's position"
+  );
+  context.setResumePosition(1200, null);
+  assert.equal(
+    context.resumeOwnedBy(null),
+    true,
+    "movies keep resuming with no owner tag"
+  );
+});
+
+test("a legacy series entry without episode id or number never resumes another episode", () => {
+  const { open } = resumeHarness();
+  const epB = { id: "epB", number: 2 };
+  const series = { id: "series1", isSeries: true, episodes: [epB] };
+
+  // Legacy entries store neither episodeId nor episodeNumber; ownership cannot
+  // be proven, so the saved position must be ignored.
+  assert.equal(
+    open(series, epB, [{ id: "series1", position: 900, duration: 2400 }], {
+      pos: 900,
+      owner: { id: "epA" },
+    }),
+    0,
+    "an entry with no episode id/number must not resume a different episode"
+  );
+});
+
+test("id-less episodes resume only when their number matches the saved entry", () => {
+  const { open } = resumeHarness();
+  const ep1 = { number: 1 };
+  const ep2 = { number: 2 };
+  const series = { id: "series1", isSeries: true, episodes: [ep1, ep2] };
+  const history = [
+    { id: "series1", episodeId: "", episodeNumber: "2", position: 900, duration: 2400 },
+  ];
+
+  assert.equal(
+    open(series, ep1, history, { pos: 0, owner: null }),
+    0,
+    "an id-less episode with a different number must start at 0"
+  );
+  assert.equal(
+    open(series, ep2, history, { pos: 0, owner: null }),
+    900,
+    "an id-less episode resumes when its number matches the saved entry"
+  );
+});

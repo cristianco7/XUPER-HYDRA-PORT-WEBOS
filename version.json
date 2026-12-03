@@ -1,10 +1,10 @@
 {
-  "version": "3.1.101",
+  "version": "3.1.102",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.101/com.webosflux.xuptertv.fidelity_3.1.101_all.ipk",
-  "sha256": "3c9c8487f89050f4dbef976be999c66aa1b0c4abbf11b1524a5f8c24d19744d9",
-  "changelog": "v3.1.101: El aviso del canal oficial de Telegram ahora se cierra con una X arriba a la derecha, que además recibe el foco al abrirse, así que un simple OK lo cierra en cualquier televisor. Se mantiene el botón Entendido y también se cierra con la tecla Atrás. Corrige el caso reportado en algunas TVs donde el aviso quedaba sin forma de quitarlo. Mantiene todo lo de 3.1.100 y anteriores.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.102/com.webosflux.xuptertv.fidelity_3.1.102_all.ipk",
+  "sha256": "",
+  "changelog": "v3.1.102: Al cambiar de episodio en una serie, el capítulo nuevo ahora empieza desde el inicio en lugar de heredar la posición del capítulo anterior. La posición de reanudación queda asociada al episodio exacto al que pertenece, así que solo se reanuda si el historial corresponde a ese mismo capítulo; las películas siguen reanudando igual que antes. También elimina el salto forzado de tiempo al arrancar que podía producir desincronización de audio y vídeo. Mantiene todo lo de 3.1.101 y anteriores.",
   "releaseDate": "2026-12-03",
   "releasedAt": "2026-12-03T16:00:00Z"
 }
