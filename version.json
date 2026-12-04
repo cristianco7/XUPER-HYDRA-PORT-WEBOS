@@ -3,7 +3,7 @@
   "name": "XuperTV",
   "minWebos": "1.0.0",
   "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.102/com.webosflux.xuptertv.fidelity_3.1.102_all.ipk",
-  "sha256": "",
+  "sha256": "868f40f34f09033ce018cea1d17448c95a193569fced7be34e6354c52e9f2f18",
   "changelog": "v3.1.102: Al cambiar de episodio en una serie, el capítulo nuevo ahora empieza desde el inicio en lugar de heredar la posición del capítulo anterior. La posición de reanudación queda asociada al episodio exacto al que pertenece, así que solo se reanuda si el historial corresponde a ese mismo capítulo; las películas siguen reanudando igual que antes. También elimina el salto forzado de tiempo al arrancar que podía producir desincronización de audio y vídeo. Mantiene todo lo de 3.1.101 y anteriores.",
   "releaseDate": "2026-12-03",
   "releasedAt": "2026-12-03T16:00:00Z"
