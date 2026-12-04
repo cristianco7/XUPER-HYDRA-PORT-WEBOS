@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.101";
+  var APP_VERSION = "3.1.102";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -6727,7 +6727,7 @@
   }
   function ba(e) {
     if (
-      ((X.resumePosition = 0),
+      (setResumePosition(0, null),
         (X.detail = e),
         (X.detailReturn = { screen: X.screen, focus: X.focus }),
         (X.detailRange = 0),
@@ -10106,7 +10106,9 @@
       }
     }
     if (t && e && String(t.id) === String(e.id)) {
-      X.resumePosition = Math.max(0, Number(t.position) || 0);
+      setResumePosition(Math.max(0, Number(t.position) || 0), {
+        id: t.episodeId,
+      });
       if (!(t.episodeId && e.episodes)) return;
       for (var a = 0; a < e.episodes.length; a++)
         if (String(e.episodes[a].id) === t.episodeId)
@@ -11007,7 +11009,7 @@
         (X.playerEpisode = t),
         (X.detailEpisode = t),
         (X.playerSeasonIndex = X.detailSeason || 0),
-        (X.resumePosition = 0),
+        setResumePosition(0, null),
         Ce && we && ao(),
         Jn(e),
         X.episodeSwitchTimer && clearTimeout(X.episodeSwitchTimer),
@@ -11065,6 +11067,35 @@
      cuando termina en los primeros 60 s (señal cortada al arrancar) y como
      máximo una vez por capítulo. */
   var prematureEndKey = "";
+  /* Dueño de X.resumePosition: solo se reanuda si la posición guardada
+     pertenece al mismo capítulo que se está abriendo. Sin este dueño, la
+     variable de sesión sobrevivía al cambio de episodio y el capítulo nuevo
+     arrancaba en la posición del anterior. */
+  var resumePositionEpisodeTag = "";
+  function episodeResumeTag(ep) {
+    if (ep && ep.id != null && ep.id !== "") return String(ep.id);
+    if (ep && ep.number != null && ep.number !== "") return "n" + String(ep.number);
+    return "";
+  }
+  function setResumePosition(pos, ep) {
+    X.resumePosition = pos;
+    resumePositionEpisodeTag = episodeResumeTag(ep);
+  }
+  /* Una posición guardada solo es válida si no tiene dueño (películas) o si
+     su dueño coincide con el capítulo actual. */
+  function resumeOwnedBy(ep) {
+    return (
+      !resumePositionEpisodeTag ||
+      resumePositionEpisodeTag === episodeResumeTag(ep)
+    );
+  }
+  /* Si el capítulo que se abre no es el dueño de la posición guardada, se
+     descarta antes de reproducir. */
+  function resetResumeForEpisode(ep) {
+    if (resumePositionEpisodeTag !== episodeResumeTag(ep)) {
+      setResumePosition(0, null);
+    }
+  }
   function sameEpisode(a, b) {
     if (!a) return true;
     if (!b) return false;
@@ -11094,7 +11125,7 @@
        final. Se reintenta una sola vez; nunca se repite el capítulo entero. */
     if (cur > 0 && cur < 60 && prematureEndKey !== episodeKey) {
       prematureEndKey = episodeKey;
-      X.resumePosition = Math.floor(cur);
+      setResumePosition(Math.floor(cur), X.playerEpisode);
       console.warn(
         "[vod] onended prematuro a los " +
           Math.round(cur) +
@@ -13319,10 +13350,11 @@
           if (
             "vod" === X.playerMode &&
             !br &&
-            Number(X.resumePosition) > 3
+            Number(X.resumePosition) > 3 &&
+            resumeOwnedBy(X.playerEpisode)
           ) {
             var resumeAt = Math.floor(Number(X.resumePosition) || 0);
-            X.resumePosition = 0;
+            setResumePosition(0, null);
             try {
               xe.currentTime = resumeAt;
               jr("Reanudando desde " + ai(resumeAt) + "…");
@@ -13668,6 +13700,7 @@
   function Qr(e, t) {
     var a = yr;
     function i() {
+      resetResumeForEpisode(X.playerEpisode);
       if ((!X.resumePosition || X.resumePosition <= 3) && e) {
         var isSeries = x(e);
         var curEpId = X.playerEpisode && String(X.playerEpisode.id);
@@ -13675,8 +13708,13 @@
         for (var h = 0; h < hist.length; h++) {
           if (String(hist[h].id) === String(e.id)) {
             // En series, la posición guardada SOLO aplica si corresponde al MISMO capítulo
-            if (isSeries && curEpId && hist[h].episodeId && String(hist[h].episodeId) !== curEpId) {
-              break;
+            if (isSeries) {
+              var entryTag = episodeResumeTag({
+                id: hist[h].episodeId,
+                number: hist[h].episodeNumber,
+              });
+              var curTag = episodeResumeTag(X.playerEpisode);
+              if (!entryTag || !curTag || entryTag !== curTag) break;
             }
             var pos = Math.floor(Number(hist[h].position) || 0);
             var dur = Math.floor(Number(hist[h].duration) || 0);
@@ -13684,7 +13722,7 @@
             if (dur > 60 && pos >= dur - 25) {
               pos = 0;
             }
-            if (pos > 3) X.resumePosition = pos;
+            if (pos > 3) setResumePosition(pos, X.playerEpisode);
             break;
           }
         }
@@ -13819,6 +13857,8 @@
         } catch (e) { }
         var o = n.proxyPath || n.url || "",
           s = Math.floor(Number(X.resumePosition) || 0);
+        /* Nunca se adjunta start= con una posición que pertenece a otro capítulo. */
+        if (!resumeOwnedBy(X.playerEpisode)) s = 0;
         if (/127\.0\.0\.1:8787\/s\//.test(o)) {
           /* Si el vigilante de tirones pidió audio transcodificado, la URL
              lleva aac=1 desde el primer arranque de esa reapertura. */
@@ -13826,7 +13866,7 @@
           o = xRelayUrl(o, startAt);
           if (s > 3) {
             jr("Reanudando desde " + ai(s) + "…");
-            X.resumePosition = 0;
+            setResumePosition(0, null);
           }
         }
         t(o);
@@ -13926,6 +13966,9 @@
         : (showLoadingBackdrop(X.playerItem, "Cargando " + ((X.playerItem && X.playerItem.title) || "") + "…"), Jr(X.playerItem, X.playerEpisode)));
   }
   function Yr(e, t, a) {
+    /* Cambiar de capítulo por esta ruta no pasa siempre por Qr(): se descarta
+       aquí la posición heredada del capítulo anterior. */
+    resetResumeForEpisode(a);
     var sp = document.getElementById("screen-player");
     sp && sp.classList.remove("is-mini");
     if (zi) On();
