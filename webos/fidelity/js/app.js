@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.105";
+  var APP_VERSION = "3.1.106";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -1386,21 +1386,21 @@
         X.playback.hasOwnProperty(t) &&
           void 0 !== e[t] &&
           (X.playback[t] = e[t]);
-    /* Detección de televisores webOS 1.x / 2.x o modelos legacy (UF, UB, UG, LF)
-       que no decodifican HEVC dentro de MPEG-TS crudo. Por defecto en estas TVs
-       se activa Modo Fluido (fMP4) para que la imagen se vea sin pantalla negra. */
+    /* v3.1.106 — Modo Fluido YA NO es obligatorio ni se activa por defecto.
+       Las versiones 3.x forzaban y GUARDABAN streamMode = "smooth" en las TVs
+       detectadas como legacy; quedaba como si fuera el valor de fábrica y todo
+       título abría en Modo Fluido. Ahora el ajuste por defecto es Normal en
+       todas las TVs y Modo Fluido sólo se usa si el espectador lo elige (o si
+       la TV antigua no logra mostrar imagen, con el rescate puntual de abajo).
+       Si el valor forzado quedó guardado, se restaura Normal una sola vez. */
     try {
-      var ver = xWebosVersion();
-      var legacyModel = /^\d{2}(UB|UF|UG|LF)/i.test(String(panelInfo().modelName || ""));
-      var isLegacyTv = (ver > 0 && ver < 3) || legacyModel;
-      if (isLegacyTv && !localStorage.getItem("xuper_legacy_smooth_v1")) {
-        localStorage.setItem("xuper_legacy_smooth_v1", "1");
-        X.playback.streamMode = "smooth";
-        X.streamMode = "smooth";
-        K(G, X.playback);
-      } else if (!e && isLegacyTv) {
-        X.playback.streamMode = "smooth";
-        X.streamMode = "smooth";
+      if (localStorage.getItem("xuper_legacy_smooth_v1")) {
+        localStorage.removeItem("xuper_legacy_smooth_v1");
+        if ("smooth" === X.playback.streamMode) {
+          X.playback.streamMode = "normal";
+          X.streamMode = "normal";
+          K(G, X.playback);
+        }
       }
     } catch (e) { }
     /* Migración: las versiones anteriores guardaban subtitle=true por defecto.
@@ -10293,6 +10293,22 @@
     xSaveStreamModes();
   }
   var wn = "";
+  /* Títulos cuyo Modo Fluido automático ya falló en esta sesión. Todas las
+     activaciones automáticas (pantalla negra, error del reproductor) consultan
+     este registro: una vez que el relay no arrancó para un título, la app no
+     vuelve a forzar Modo Fluido sola. El espectador puede activarlo a mano. */
+  var xSmoothAutoFailed = {};
+  function xSmoothAutoKey() {
+    return Ln(X.playerItem) || Sn(X.playerItem) || "";
+  }
+  function xSmoothAutoBlocked() {
+    var k = xSmoothAutoKey();
+    return !!k && !0 === xSmoothAutoFailed[k];
+  }
+  function xMarkSmoothAutoFailed() {
+    var k = xSmoothAutoKey();
+    k && (xSmoothAutoFailed[k] = !0);
+  }
   function Sn(e) {
     if (!e) return "";
     if (x(e))
@@ -13192,6 +13208,7 @@
                     "[relay] Watchdog: Modo Fluido no arrancó en 15 s, volviendo a Modo Normal..."
                   ),
                     (xr = !0),
+                    xMarkSmoothAutoFailed(),
                     (X.streamMode = "normal"),
                     xRememberTitleMode(X.playerItem, !1),
                     /* No rebotar Normal → Fluido para este título: ya se
@@ -13282,6 +13299,7 @@
           if (smoothFallbackKey !== sfKey)
             return (
               (smoothFallbackKey = sfKey),
+              xMarkSmoothAutoFailed(),
               (wn = Ln(sfItem) || Sn(sfItem) || wn),
               (X.streamMode = "normal"),
               xRememberTitleMode(sfItem, !1),
@@ -13330,7 +13348,7 @@
         ) {
           var n = X.playerItem,
             r = Ln(n) || Sn(n);
-          if (wn !== r)
+          if (!xSmoothAutoBlocked() && wn !== r)
             return (
               (wn = r),
               (X.streamMode = "smooth"),
@@ -13526,7 +13544,7 @@
                     X.playerItem
                   ) {
                     var noVideoKey = (Ln(X.playerItem) || Sn(X.playerItem)) + "|no_video";
-                    if (wn !== noVideoKey) {
+                    if (!xSmoothAutoBlocked() && wn !== noVideoKey) {
                       wn = noVideoKey;
                       X.streamMode = "smooth";
                       Lr();
@@ -13683,6 +13701,7 @@
                       X.relayTs = !1;
                       X.streamMode = "normal";
                       xr = !0;
+                      xMarkSmoothAutoFailed();
                       xRememberTitleMode(X.playerItem, !1);
                       Lr();
                       jr("Modo Fluido no mostró imagen; usando Modo Normal…");
