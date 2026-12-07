@@ -7,7 +7,7 @@
 ![webOS](https://img.shields.io/badge/webOS-1–6-a50034?style=flat-square&logo=lg&logoColor=white)
 ![compatibilidad](https://img.shields.io/badge/webOS-1.x%20a%20versiones%20modernas-4285F4?style=flat-square&logo=lg&logoColor=white)
 ![1920x1080](https://img.shields.io/badge/render-1920%C3%971080-0b7285?style=flat-square)
-![versión](https://img.shields.io/badge/IPK-3.1.108-c91923?style=flat-square)
+![versión](https://img.shields.io/badge/IPK-3.1.109-c91923?style=flat-square)
 ![licencia](https://img.shields.io/badge/c%C3%B3digo-MIT-2ea44f?style=flat-square)
 
 [Instalación](#instalación-en-el-televisor) ·
@@ -37,7 +37,7 @@ misma disposición, mismos recursos gráficos, mismo mando a distancia.
 |---|---|
 | **Compatibilidad objetivo** | webOS 1.x · 2.x · 3.x/3.5 · 4.x · 5.x · 6.x y generaciones posteriores |
 | **ID de paquete** | `com.webosflux.xuptertv.fidelity` |
-| **Versión actual** | `3.1.108` |
+| **Versión actual** | `3.1.109` |
 | **Runtime** | Chromium (web app) + servicio Node del TV |
 | **Dependencias en el TV** | ninguna: FFmpeg viaja dentro del IPK |
 
@@ -63,6 +63,21 @@ misma disposición, mismos recursos gráficos, mismo mando a distancia.
 
 Detalle fino de lo que falta en
 [`DIFERENCIAS_PENDIENTES.md`](webos/fidelity/DIFERENCIAS_PENDIENTES.md).
+
+## Novedades de la 3.1.109
+
+- **Se termina el cambio automático a Modo Fluido**: en webOS 4+ y modelos
+  modernos la app ya no se pasa sola a Fluido. Si Normal da imagen —aunque se vea
+  con tirones— se queda en Normal. Antes, un rescate automático la pasaba a Fluido
+  y el título quedaba en negro.
+- **El rescate automático se mantiene solo donde hace falta**: webOS 1/2/3 y
+  modelos UB/UF/UG/LF, que necesitan el relay para decodificar. Si en esas TVs
+  Normal da imagen, tampoco salta.
+- **El cambio de idioma ya no cambia de modo** en TVs modernas: avisa que esa TV
+  no puede cambiar el idioma en ese título.
+- **Diagnóstico → Ver Modo Fluido** agrega **«Motivo del modo actual»** y el
+  estado real del automático: `permitido (solo si Normal no da imagen)`,
+  `bloqueado` o `desactivado en esta TV (solo manual)`.
 
 ## Novedades de la 3.1.108
 
