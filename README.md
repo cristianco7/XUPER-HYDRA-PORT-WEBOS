@@ -7,7 +7,7 @@
 ![webOS](https://img.shields.io/badge/webOS-1–6-a50034?style=flat-square&logo=lg&logoColor=white)
 ![compatibilidad](https://img.shields.io/badge/webOS-1.x%20a%20versiones%20modernas-4285F4?style=flat-square&logo=lg&logoColor=white)
 ![1920x1080](https://img.shields.io/badge/render-1920%C3%971080-0b7285?style=flat-square)
-![versión](https://img.shields.io/badge/IPK-3.1.107-c91923?style=flat-square)
+![versión](https://img.shields.io/badge/IPK-3.1.108-c91923?style=flat-square)
 ![licencia](https://img.shields.io/badge/c%C3%B3digo-MIT-2ea44f?style=flat-square)
 
 [Instalación](#instalación-en-el-televisor) ·
@@ -37,7 +37,7 @@ misma disposición, mismos recursos gráficos, mismo mando a distancia.
 |---|---|
 | **Compatibilidad objetivo** | webOS 1.x · 2.x · 3.x/3.5 · 4.x · 5.x · 6.x y generaciones posteriores |
 | **ID de paquete** | `com.webosflux.xuptertv.fidelity` |
-| **Versión actual** | `3.1.107` |
+| **Versión actual** | `3.1.108` |
 | **Runtime** | Chromium (web app) + servicio Node del TV |
 | **Dependencias en el TV** | ninguna: FFmpeg viaja dentro del IPK |
 
@@ -63,6 +63,20 @@ misma disposición, mismos recursos gráficos, mismo mando a distancia.
 
 Detalle fino de lo que falta en
 [`DIFERENCIAS_PENDIENTES.md`](webos/fidelity/DIFERENCIAS_PENDIENTES.md).
+
+## Novedades de la 3.1.108
+
+- **Modo Fluido «siempre activado» en un título**: se purgan una sola vez las
+  preferencias por título que dejaron las activaciones automáticas de versiones
+  anteriores. Ese valor le ganaba al ajuste global, por eso una misma película
+  abría siempre en Fluido aunque el ajuste estuviera en Normal.
+- **Si Modo Fluido no se puede resolver**, la app guarda Normal para ese título,
+  bloquea las reactivaciones automáticas y deja de mostrar «Fluido» mientras
+  reproduce por el camino Normal.
+- **Tras un fallo ya no se pierde el motivo**: el `errorText` del servicio se
+  muestra en el aviso y en Diagnóstico.
+- **Diagnóstico → Ver Modo Fluido** agrega el modo guardado del título, el ajuste
+  global y **«Último intento de abrir un título»** con el error exacto.
 
 ## Novedades de la 3.1.107
 
