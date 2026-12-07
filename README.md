@@ -7,7 +7,7 @@
 ![webOS](https://img.shields.io/badge/webOS-1–6-a50034?style=flat-square&logo=lg&logoColor=white)
 ![compatibilidad](https://img.shields.io/badge/webOS-1.x%20a%20versiones%20modernas-4285F4?style=flat-square&logo=lg&logoColor=white)
 ![1920x1080](https://img.shields.io/badge/render-1920%C3%971080-0b7285?style=flat-square)
-![versión](https://img.shields.io/badge/IPK-3.1.104-c91923?style=flat-square)
+![versión](https://img.shields.io/badge/IPK-3.1.105-c91923?style=flat-square)
 ![licencia](https://img.shields.io/badge/c%C3%B3digo-MIT-2ea44f?style=flat-square)
 
 [Instalación](#instalación-en-el-televisor) ·
@@ -37,7 +37,7 @@ misma disposición, mismos recursos gráficos, mismo mando a distancia.
 |---|---|
 | **Compatibilidad objetivo** | webOS 1.x · 2.x · 3.x/3.5 · 4.x · 5.x · 6.x y generaciones posteriores |
 | **ID de paquete** | `com.webosflux.xuptertv.fidelity` |
-| **Versión actual** | `3.1.104` |
+| **Versión actual** | `3.1.105` |
 | **Runtime** | Chromium (web app) + servicio Node del TV |
 | **Dependencias en el TV** | ninguna: FFmpeg viaja dentro del IPK |
 
@@ -63,6 +63,17 @@ misma disposición, mismos recursos gráficos, mismo mando a distancia.
 
 Detalle fino de lo que falta en
 [`DIFERENCIAS_PENDIENTES.md`](webos/fidelity/DIFERENCIAS_PENDIENTES.md).
+
+## Novedades de la 3.1.105
+
+- **Modo Fluido no puede quedar en pantalla negra sin avanzar.** El vigilante de
+  arranque (15 s sin imagen) ahora se arma en **cada** intento, no una sola vez
+  por título. Antes, si el primer intento caía a Normal, el segundo intento del
+  relay quedaba sin vigilante y la pantalla se quedaba negra para siempre.
+- **Se corta el bucle Normal → Fluido → Normal.** Cuando el relay no arranca, el
+  título queda en Modo Normal y no se reactiva Modo Fluido solo.
+- Reportado en webOS 22 (7.6.0-1902) con una película H.265: el relay y FFmpeg
+  estaban sanos (fMP4 HEVC válido); el fallo era la lógica de rescate de la app.
 
 ## Novedades de la 3.1.104
 
