@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.110";
+  var APP_VERSION = "3.1.111";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13056,6 +13056,19 @@
   /* Cuadros descartados por el decodificador. En webOS 3.x y anteriores el
      contador vive en webkitDroppedFrameCount; de webOS 4 en adelante lo
      expone getVideoPlaybackQuality(). Devuelve -1 si la TV no lo informa. */
+  function xDecodedFrames() {
+    if (!xe) return -1;
+    try {
+      if ("number" === typeof xe.webkitDecodedFrameCount)
+        return xe.webkitDecodedFrameCount;
+      if (xe.getVideoPlaybackQuality) {
+        var q = xe.getVideoPlaybackQuality();
+        if (q && "number" === typeof q.totalVideoFrames)
+          return q.totalVideoFrames;
+      }
+    } catch (e) { }
+    return -1;
+  }
   function xDroppedFrames() {
     if (!xe) return -1;
     try {
@@ -13799,27 +13812,67 @@
                       return;
                     }
                   }
-                  /* Watchdog de pantalla negra en Modo Fluido:
-                     Si lleva >= 3.5 s reproduciéndose pero videoWidth === 0, reinicia el relay
-                     en el segundo actual para solicitar un IDR keyframe fresco. */
+                  /* Modo Fluido con solo audio (pantalla negra): en webOS 22/4+,
+                     el fMP4 puede informar videoWidth > 0 desde el header moov
+                     pero decodificar 0 cuadros (ej. HEVC sin tag hvc1). Por eso
+                     se comprueba tanto !xe.videoWidth como xDecodedFrames() === 0.
+                     En webOS 4+ se salta directo a MPEG-TS (X.relayTs = true),
+                     que Starfish demuxa de forma nativa sin necesitar hvc1. */
                   if (
                     "player" === X.screen &&
                     "vod" === X.playerMode &&
                     ("smooth" === X.streamMode || "relay" === X.streamMode) &&
-                    br &&
+                    !X.episodeSwitchTimer &&
                     xe &&
                     !xe.paused &&
-                    (xe.currentTime || 0) >= 3.5 &&
-                    xe.videoWidth === 0 &&
-                    X.playerItem
+                    !xe.ended &&
+                    !X.streamError &&
+                    (xe.readyState || 0) >= 2 &&
+                    (!xe.videoWidth || 0 === xDecodedFrames()) &&
+                    (xe.currentTime || 0) > 2
                   ) {
-                    var smoothNoVideoKey = (Ln(X.playerItem) || Sn(X.playerItem)) + "|smooth_no_video";
-                    if (wn !== smoothNoVideoKey) {
-                      wn = smoothNoVideoKey;
-                      var curAt = Math.max(0, Math.floor(Cr + (xe.currentTime || 0)));
-                      console.log("[xuper-smooth] audio sin video en Modo Fluido, reiniciando en " + curAt);
-                      jr("Sincronizando imagen…");
-                      Gr(br + "?start=" + curAt);
+                    var nvKey =
+                      (Ln(X.playerItem) || Sn(X.playerItem) || "") +
+                      "|" +
+                      String((X.playerEpisode && X.playerEpisode.id) || "");
+                    if (nvKey !== xvNoVideoKey)
+                      ((xvNoVideoKey = nvKey),
+                        (xvNoVideoTry = 0),
+                        (X.forceAvc = !1),
+                        (X.relayTs = !1));
+                    var nvNow = Date.now();
+                    if (nvNow > (X.__xvNoVideoAt || 0) + 6e3) {
+                      X.__xvNoVideoAt = nvNow;
+                      if (0 === xvNoVideoTry && xIsLegacyTv()) {
+                        xvNoVideoTry = 1;
+                        X.forceAvc = !0;
+                        console.warn(
+                          "[xuper-vod] Modo Fluido solo audio; reintentando en H.264"
+                        );
+                        jr("Probando otra pista de vídeo…");
+                        sr();
+                        return;
+                      }
+                      if (xvNoVideoTry < 2) {
+                        xvNoVideoTry = 2;
+                        X.relayTs = !0;
+                        console.warn(
+                          "[xuper-vod] Modo Fluido solo audio; reintentando en MPEG-TS"
+                        );
+                        jr("Probando otro formato de vídeo…");
+                        sr();
+                        return;
+                      }
+                      xvNoVideoTry = 3;
+                      X.forceAvc = !1;
+                      X.relayTs = !1;
+                      X.streamMode = "normal";
+                      xr = !0;
+                      xMarkSmoothAutoFailed();
+                      xRememberTitleMode(X.playerItem, !1);
+                      Lr();
+                      jr("Modo Fluido no mostró imagen; usando Modo Normal…");
+                      sr();
                       return;
                     }
                   }
@@ -13887,70 +13940,8 @@
                       }
                     }
                   }
-                  /* Rescate de AUDIO SIN IMAGEN en Modo Fluido. Varias TVs
-                     (webOS 3.x incluidas) reproducen el audio del fMP4 pero el
-                     decodificador rechaza la pista de vídeo: se escucha y la
-                     pantalla queda negra. Se reintenta por pasos: primero
-                     pidiendo H.264, después MPEG-TS y, si ninguno da imagen,
-                     se vuelve a Modo Normal una sola vez. */
-                  if (
-                    "player" === X.screen &&
-                    "vod" === X.playerMode &&
-                    "smooth" === X.streamMode &&
-                    !X.episodeSwitchTimer &&
-                    xe &&
-                    !xe.paused &&
-                    !xe.ended &&
-                    !X.streamError &&
-                    (xe.readyState || 0) >= 2 &&
-                    !xe.videoWidth &&
-                    (xe.currentTime || 0) > 1
-                  ) {
-                    var nvKey =
-                      (Ln(X.playerItem) || Sn(X.playerItem) || "") +
-                      "|" +
-                      String((X.playerEpisode && X.playerEpisode.id) || "");
-                    if (nvKey !== xvNoVideoKey)
-                      ((xvNoVideoKey = nvKey),
-                        (xvNoVideoTry = 0),
-                        (X.forceAvc = !1),
-                        (X.relayTs = !1));
-                    var nvNow = Date.now();
-                    if (nvNow > (X.__xvNoVideoAt || 0) + 6e3) {
-                      X.__xvNoVideoAt = nvNow;
-                      if (0 === xvNoVideoTry) {
-                        xvNoVideoTry = 1;
-                        X.forceAvc = !0;
-                        console.warn(
-                          "[xuper-vod] Modo Fluido solo audio; reintentando en H.264"
-                        );
-                        jr("Probando otra pista de vídeo…");
-                        sr();
-                        return;
-                      }
-                      if (1 === xvNoVideoTry) {
-                        xvNoVideoTry = 2;
-                        X.relayTs = !0;
-                        console.warn(
-                          "[xuper-vod] Modo Fluido solo audio; reintentando en MPEG-TS"
-                        );
-                        jr("Probando otro formato de vídeo…");
-                        sr();
-                        return;
-                      }
-                      xvNoVideoTry = 3;
-                      X.forceAvc = !1;
-                      X.relayTs = !1;
-                      X.streamMode = "normal";
-                      xr = !0;
-                      xMarkSmoothAutoFailed();
-                      xRememberTitleMode(X.playerItem, !1);
-                      Lr();
-                      jr("Modo Fluido no mostró imagen; usando Modo Normal…");
-                      sr();
-                      return;
-                    }
-                  }
+                  /* (El rescate de audio sin imagen se movió arriba para correr
+                     antes del detector de tirones y cubrir 0 cuadros decodificados.) */
                   /* Detector de CONGELAMIENTO del decodificador nativo (VOD):
                      con red y buffer sanos, si currentTime no avanza en 4 s la
                      imagen se trabó. Se reabre el stream en la posición actual

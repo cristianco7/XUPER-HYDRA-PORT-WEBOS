@@ -1,10 +1,10 @@
 {
-  "version": "3.1.110",
+  "version": "3.1.111",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.110/com.webosflux.xuptertv.fidelity_3.1.110_all.ipk",
-  "sha256": "f35d61fa7a0b1458ad1e4cb7e8b3a55f9b559cca0e9176de984c4a17d635e414",
-  "changelog": "v3.1.110: (1) En VOD Modo Normal, ante un error código 4 (MEDIA_ERR_SRC_NOT_SUPPORTED) tras iniciar la reproducción o por corte del CDN, la app reabre una vez la misma fuente retomando la posición actual antes de mostrar error, sin saltar automáticamente a Modo Fluido en TVs webOS 4+. (2) Si el fallo persiste tras el reintento en TVs con Modo Fluido manual, el mensaje sugiere probar Modo Fluido. Mantiene todo lo de 3.1.109 y anteriores.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.111/com.webosflux.xuptertv.fidelity_3.1.111_all.ipk",
+  "sha256": "f43dee8e4e11a7833d125c8f63550957f03e295b138e850b067d7a573c560866",
+  "changelog": "v3.1.111: (1) En Modo Fluido, el vigilante de solo audio (pantalla negra) ahora detecta también cuando fMP4 informa videoWidth > 0 pero decodifica 0 cuadros (xDecodedFrames() === 0, típico de HEVC sin tag hvc1 en webOS 22/4+). (2) En TVs webOS 4+ salta directo a MPEG-TS (X.relayTs = true) en lugar de reiniciar la misma URL fMP4. Mantiene todo lo de 3.1.110 y anteriores.",
   "releaseDate": "2026-12-07",
   "releasedAt": "2026-12-07T00:00:00Z"
 }
