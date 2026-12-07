@@ -6863,3 +6863,20 @@ body.is-focused {
   max-height: 72px !important;
 }
 
+/* ---------------------------------------------------------------------------
+   Letterbox del reproductor: las franjas que sobraban arriba/abajo (o a los
+   lados) de una película más ancha/angosta que la pantalla salían GRIS porque
+   se veía .player-frame (miniatura por defecto al 50%) a través de la zona
+   transparente del <video> con object-fit:contain. Aquí se fuerza NEGRO puro.
+   --------------------------------------------------------------------------- */
+#screen-player.is-active .player-stage,
+#screen-player.is-mini .player-stage,
+#screen-player.is-active .player-frame,
+#screen-player.is-mini .player-frame {
+  background: #000000 !important;
+}
+#screen-player.is-active .player-video,
+#screen-player.is-mini .player-video {
+  background-color: #000000 !important;
+}
+

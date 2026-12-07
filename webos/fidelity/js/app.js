@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.102";
+  var APP_VERSION = "3.1.103";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13145,7 +13145,7 @@
       /* Marca de arranque para medir cuánto tarda el primer cuadro. */
       try {
         var ptT = window.__xuperTiming || (window.__xuperTiming = {});
-        ((ptT.playT0 = Date.now()), (ptT.firstFrameMs = -1));
+        ((ptT.playT0 = Date.now()), (ptT.firstFrameMs = -1), (ptT.hadVideo = -1));
       } catch (e) { }
       (zr(!!kr(e)), (wr = !1), (gr = e));
       "live" === X.playerMode && resetLiveLatencyGuard();
@@ -13394,6 +13394,13 @@
           "vod" === X.playerMode && Qn();
         }),
         (xe.ontimeupdate = function () {
+          /* Marca si este stream llegó a mostrar al menos un cuadro de vídeo.
+             Sirve para no confundir un arranque lento de capítulo (audio antes
+             que la primera imagen) con una pista de vídeo realmente rota. */
+          try {
+            xe.videoWidth > 0 &&
+              ((window.__xuperTiming || (window.__xuperTiming = {})).hadVideo = 1);
+          } catch (e) { }
           if (
             ("live" === X.playerMode &&
               (function () {
@@ -13479,6 +13486,22 @@
                     !xe.paused &&
                     (xe.currentTime || 0) >= 3.5 &&
                     xe.videoWidth === 0 &&
+                    /* No confundir el arranque de un capítulo nuevo (audio
+                       antes que la primera imagen) con una pista de vídeo rota:
+                       sólo se rescata si este stream NUNCA mostró vídeo y ya
+                       pasó el margen de arranque (7 s) desde que cargó la
+                       fuente. Así cambiar de episodio no salta a Modo Fluido. */
+                    (function () {
+                      try {
+                        var _vt = window.__xuperTiming;
+                        if (_vt && _vt.hadVideo === 1) return !1;
+                        if (_vt && _vt.playT0 && Date.now() - _vt.playT0 < 7e3)
+                          return !1;
+                      } catch (e) {
+                        return !0;
+                      }
+                      return !0;
+                    })() &&
                     X.playerItem
                   ) {
                     var noVideoKey = (Ln(X.playerItem) || Sn(X.playerItem)) + "|no_video";
@@ -13560,7 +13583,7 @@
                           stDelta >= 45 &&
                           (xe.currentTime || 0) > 20 &&
                           stNow > vodStutterCooldown &&
-                          vodStutterFixes < 2
+                          vodStutterFixes < 6
                         ) {
                           vodStutterFixes++;
                           vodStutterCooldown = stNow + 6e4;
@@ -13581,6 +13604,79 @@
                           return;
                         }
                       }
+                    }
+                  }
+                  /* Detector de CONGELAMIENTO del decodificador nativo (VOD):
+                     con red y buffer sanos, si currentTime no avanza en 4 s la
+                     imagen se trabó. Se reabre el stream en la posición actual
+                     (lo mismo que hacía el usuario a mano). No depende del
+                     contador de cuadros descartados, que en algunas TVs no se
+                     informa. Máx. 6 rescates por título, 90 s entre cada uno, y
+                     nunca durante pausa, seek o cambio de capítulo. */
+                  if (
+                    "player" === X.screen &&
+                    "vod" === X.playerMode &&
+                    !X.episodeSwitchTimer &&
+                    xe &&
+                    !xe.paused &&
+                    !xe.ended &&
+                    !X.streamError
+                  ) {
+                    var fzKey =
+                      (Ln(X.playerItem) || Sn(X.playerItem) || "") +
+                      "|" +
+                      String((X.playerEpisode && X.playerEpisode.id) || "");
+                    if (fzKey !== vodFreezeKey) {
+                      vodFreezeKey = fzKey;
+                      vodFreezeTime = -1;
+                      vodFreezeAt = 0;
+                      vodFreezeFixes = 0;
+                      vodFreezeCooldown = 0;
+                    }
+                    var fzNow = Date.now(),
+                      fzCur = xe.currentTime || 0,
+                      fzAhead = 0;
+                    try {
+                      var fzB = xe.buffered;
+                      if (fzB)
+                        for (var fzI = 0; fzI < fzB.length; fzI++)
+                          if (
+                            fzB.start(fzI) <= fzCur + 0.5 &&
+                            fzB.end(fzI) > fzCur
+                          ) {
+                            fzAhead = fzB.end(fzI) - fzCur;
+                            break;
+                          }
+                    } catch (e) { }
+                    if ((xe.readyState || 0) >= 2 && fzAhead > 1) {
+                      if (
+                        vodFreezeTime < 0 ||
+                        Math.abs(fzCur - vodFreezeTime) > 0.3
+                      ) {
+                        vodFreezeTime = fzCur;
+                        vodFreezeAt = fzNow;
+                      } else if (
+                        fzNow - vodFreezeAt >= 4e3 &&
+                        fzNow > vodFreezeCooldown &&
+                        vodFreezeFixes < 6
+                      ) {
+                        vodFreezeFixes++;
+                        vodFreezeCooldown = fzNow + 9e4;
+                        vodFreezeTime = -1;
+                        console.warn(
+                          "[xuper-vod] congelamiento del decodificador en " +
+                            Math.floor(fzCur) +
+                            "s (buffer " +
+                            fzAhead.toFixed(1) +
+                            "s); reabriendo"
+                        );
+                        jr("Recuperando fluidez…");
+                        sr();
+                        return;
+                      }
+                    } else {
+                      vodFreezeTime = -1;
+                      vodFreezeAt = 0;
                     }
                   }
                   /* Auto-avance de respaldo: en Modo Fluido el relay entrega
@@ -14030,7 +14126,17 @@
     /* Pide al relay que transcodifique el audio (aresample=async=1) cuando el
        primer rescate no bastó: es el único camino que corrige la deriva de
        PTS en películas largas. Se limpia al cambiar de título. */
-    vodAacForced = !1;
+    vodAacForced = !1,
+    /* Detector de CONGELAMIENTO del decodificador nativo en VOD. Diagnóstico
+       real (LG 43LM6300, 2026-12-06): durante 40 min de película el proxy va
+       perfecto (0 timeouts, latencia estable, memoria plana); lo que falla es el
+       reproductor nativo, que deja de avanzar. Clave del título, última posición
+       muestreada, marca de tiempo, rescates y fin del enfriamiento. */
+    vodFreezeKey = "",
+    vodFreezeTime = -1,
+    vodFreezeAt = 0,
+    vodFreezeFixes = 0,
+    vodFreezeCooldown = 0;
   /* Registro de eventos de TV en vivo: se envía al servicio (método liveLog)
      para que el diagnóstico diga si el corte fue de red o del reproductor. */
   function logLive(ev) {
