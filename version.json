@@ -1,10 +1,10 @@
 {
-  "version": "3.1.102",
+  "version": "3.1.103",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.102/com.webosflux.xuptertv.fidelity_3.1.102_all.ipk",
-  "sha256": "868f40f34f09033ce018cea1d17448c95a193569fced7be34e6354c52e9f2f18",
-  "changelog": "v3.1.102: Al cambiar de episodio en una serie, el capítulo nuevo ahora empieza desde el inicio en lugar de heredar la posición del capítulo anterior. La posición de reanudación queda asociada al episodio exacto al que pertenece, así que solo se reanuda si el historial corresponde a ese mismo capítulo; las películas siguen reanudando igual que antes. También elimina el salto forzado de tiempo al arrancar que podía producir desincronización de audio y vídeo. Mantiene todo lo de 3.1.101 y anteriores.",
-  "releaseDate": "2026-12-03",
-  "releasedAt": "2026-12-03T16:00:00Z"
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.103/com.webosflux.xuptertv.fidelity_3.1.103_all.ipk",
+  "sha256": "4473a46362a447847b7985f08859a11162efc672a3fd2e2104fced16809f856c",
+  "changelog": "v3.1.103: (1) Corrige que al cambiar de episodio en una serie la reproducción saltara sola de Modo Normal a Modo Fluido (el vigilante de pantalla negra ya no confunde el arranque lento de un capítulo nuevo). (2) Las franjas letterbox de películas más anchas/angostas que la pantalla ahora salen NEGRO puro en vez de gris. (3) Anti-lag en películas largas: se detecta el congelamiento del decodificador nativo (con red y buffer sanos, si la imagen deja de avanzar 4 s se reabre el stream en la posición actual) y se permiten hasta 6 rescates por título en vez de 2, para que una película de 2 h no se quede trabada a los 30 min. Mantiene todo lo de 3.1.102 y anteriores.",
+  "releaseDate": "2026-12-06",
+  "releasedAt": "2026-12-06T00:00:00Z"
 }
