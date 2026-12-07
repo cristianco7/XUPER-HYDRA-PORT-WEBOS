@@ -1,10 +1,10 @@
 {
-  "version": "3.1.104",
+  "version": "3.1.105",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.104/com.webosflux.xuptertv.fidelity_3.1.104_all.ipk",
-  "sha256": "5a4f33bc9fe5cba238f90b53da8204ae374bd4bd12a46541287f3b3d5ffb2e73",
-  "changelog": "v3.1.104: (1) Modo Fluido ya no se rechaza al instante mientras el servicio todavía está verificando/copiando ffmpeg (en TVs de 2016 esa verificación puede tardar más que el play). (2) Arreglo de AUDIO SIN IMAGEN en Modo Fluido: si se escucha pero la pantalla queda negra, la app reintenta sola pidiendo H.264, luego MPEG-TS y recién después vuelve a Modo Normal. (3) El relay reutiliza primero la copia de ffmpeg en /tmp, evitando hasta 10 s de verificaciones inútiles en TVs cuyo directorio de apps no permite ejecutar. (4) El reanudar/seek también funciona en la variante MPEG-TS. Mantiene todo lo de 3.1.103 y anteriores.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.105/com.webosflux.xuptertv.fidelity_3.1.105_all.ipk",
+  "sha256": "ac59fde3ff849bf3e093762d00f9e1b8baa2465c351aceeaa1e5e015ea4b850",
+  "changelog": "v3.1.105: (1) Modo Fluido ya no puede quedar en pantalla negra sin avanzar: el vigilante de arranque se arma en CADA intento (antes solo una vez por título) y comprueba que el reproductor siga en ese mismo título. (2) Se corta el bucle Normal → Fluido → Normal: cuando el relay no arranca, el título queda en Normal y no se reactiva Modo Fluido solo. Mantiene todo lo de 3.1.104 y anteriores.",
   "releaseDate": "2026-12-07",
   "releasedAt": "2026-12-07T00:00:00Z"
 }
