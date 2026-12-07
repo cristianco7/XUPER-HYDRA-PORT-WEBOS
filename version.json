@@ -1,10 +1,10 @@
 {
-  "version": "3.1.103",
+  "version": "3.1.104",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.103/com.webosflux.xuptertv.fidelity_3.1.103_all.ipk",
-  "sha256": "4473a46362a447847b7985f08859a11162efc672a3fd2e2104fced16809f856c",
-  "changelog": "v3.1.103: (1) Corrige que al cambiar de episodio en una serie la reproducción saltara sola de Modo Normal a Modo Fluido (el vigilante de pantalla negra ya no confunde el arranque lento de un capítulo nuevo). (2) Las franjas letterbox de películas más anchas/angostas que la pantalla ahora salen NEGRO puro en vez de gris. (3) Anti-lag en películas largas: se detecta el congelamiento del decodificador nativo (con red y buffer sanos, si la imagen deja de avanzar 4 s se reabre el stream en la posición actual) y se permiten hasta 6 rescates por título en vez de 2, para que una película de 2 h no se quede trabada a los 30 min. Mantiene todo lo de 3.1.102 y anteriores.",
-  "releaseDate": "2026-12-06",
-  "releasedAt": "2026-12-06T00:00:00Z"
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.104/com.webosflux.xuptertv.fidelity_3.1.104_all.ipk",
+  "sha256": "5a4f33bc9fe5cba238f90b53da8204ae374bd4bd12a46541287f3b3d5ffb2e73",
+  "changelog": "v3.1.104: (1) Modo Fluido ya no se rechaza al instante mientras el servicio todavía está verificando/copiando ffmpeg (en TVs de 2016 esa verificación puede tardar más que el play). (2) Arreglo de AUDIO SIN IMAGEN en Modo Fluido: si se escucha pero la pantalla queda negra, la app reintenta sola pidiendo H.264, luego MPEG-TS y recién después vuelve a Modo Normal. (3) El relay reutiliza primero la copia de ffmpeg en /tmp, evitando hasta 10 s de verificaciones inútiles en TVs cuyo directorio de apps no permite ejecutar. (4) El reanudar/seek también funciona en la variante MPEG-TS. Mantiene todo lo de 3.1.103 y anteriores.",
+  "releaseDate": "2026-12-07",
+  "releasedAt": "2026-12-07T00:00:00Z"
 }

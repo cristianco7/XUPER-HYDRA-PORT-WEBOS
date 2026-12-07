@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.103";
+  var APP_VERSION = "3.1.104";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -12780,6 +12780,11 @@
        toda la sesión y el segundo intento se quedaba en "Conectando"). */
     xrKey = "",
     smoothFallbackKey = "";
+  /* Rescate cuando Modo Fluido entrega AUDIO SIN IMAGEN (reportado en varias
+     TVs, sobre todo webOS 3.x: se escucha pero la pantalla queda negra). Se
+     reintenta por pasos: 0 pedir H.264, 1 pedir MPEG-TS, 2 rendirse a Normal. */
+  var xvNoVideoKey = "",
+    xvNoVideoTry = 0;
   /* URL del relay Modo Fluido (/s/<token>.mp4) con sus parámetros:
      - start=<s>: reanudar en una posición (el relay hace -ss).
      - aac=1: transcodifica el audio con aresample=async=1 (corrige la deriva
@@ -12787,7 +12792,7 @@
      - extra: pares adicionales ya serializados (p. ej. "a=2").
      Devuelve la URL tal cual si no es del relay. */
   function xRelayUrl(base, startAt, extra) {
-    if (!/127\.0\.0\.1:8787\/s\//.test(String(base || ""))) return base;
+    if (!/127\.0\.0\.1:8787\/[st]\//.test(String(base || ""))) return base;
     var params = [];
     if (startAt > 0) params.push("start=" + Math.floor(startAt));
     if (vodAacForced) params.push("aac=1");
@@ -12797,9 +12802,12 @@
   }
   function _r() {
     xWebosVersion();
-    /* Modo Fluido usa siempre fMP4 (igual que XuperMH): el pipeline nativo de
-       webOS 1/2/3 no demuxa de forma fiable el MPEG-TS crudo y dejaba la
-       pantalla en negro. El Modo Normal no pasa por aquí. */
+    /* Modo Fluido usa fMP4 por defecto (igual que XuperMH): el pipeline nativo
+       de webOS 1/2/3 no demuxa de forma fiable el MPEG-TS crudo y dejaba la
+       pantalla en negro. Si en ESTE título el fMP4 entrega solo audio, el
+       vigilante de imagen activa X.relayTs y se reintenta con MPEG-TS. El
+       Modo Normal no pasa por aquí. */
+    if (X.relayTs) return "ts";
     return "mp4";
   }
   /* Cuadros descartados por el decodificador. En webOS 3.x y anteriores el
@@ -13162,7 +13170,14 @@
               String((X.playerItem && X.playerItem.id) || "") +
               "|" +
               String((X.playerEpisode && X.playerEpisode.id) || "");
-            wkey !== xrKey && ((xrKey = wkey), (xr = !1));
+            wkey !== xrKey &&
+              ((xrKey = wkey),
+              (xr = !1),
+              /* Nuevo título: se descartan los reintentos por audio-sin-imagen
+                 del título anterior. */
+              (X.forceAvc = !1),
+              (X.relayTs = !1),
+              (xvNoVideoTry = 0));
             (Lr(),
               kr(e) &&
               !xr &&
@@ -13606,6 +13621,69 @@
                       }
                     }
                   }
+                  /* Rescate de AUDIO SIN IMAGEN en Modo Fluido. Varias TVs
+                     (webOS 3.x incluidas) reproducen el audio del fMP4 pero el
+                     decodificador rechaza la pista de vídeo: se escucha y la
+                     pantalla queda negra. Se reintenta por pasos: primero
+                     pidiendo H.264, después MPEG-TS y, si ninguno da imagen,
+                     se vuelve a Modo Normal una sola vez. */
+                  if (
+                    "player" === X.screen &&
+                    "vod" === X.playerMode &&
+                    "smooth" === X.streamMode &&
+                    !X.episodeSwitchTimer &&
+                    xe &&
+                    !xe.paused &&
+                    !xe.ended &&
+                    !X.streamError &&
+                    (xe.readyState || 0) >= 2 &&
+                    !xe.videoWidth &&
+                    (xe.currentTime || 0) > 1
+                  ) {
+                    var nvKey =
+                      (Ln(X.playerItem) || Sn(X.playerItem) || "") +
+                      "|" +
+                      String((X.playerEpisode && X.playerEpisode.id) || "");
+                    if (nvKey !== xvNoVideoKey)
+                      ((xvNoVideoKey = nvKey),
+                        (xvNoVideoTry = 0),
+                        (X.forceAvc = !1),
+                        (X.relayTs = !1));
+                    var nvNow = Date.now();
+                    if (nvNow > (X.__xvNoVideoAt || 0) + 6e3) {
+                      X.__xvNoVideoAt = nvNow;
+                      if (0 === xvNoVideoTry) {
+                        xvNoVideoTry = 1;
+                        X.forceAvc = !0;
+                        console.warn(
+                          "[xuper-vod] Modo Fluido solo audio; reintentando en H.264"
+                        );
+                        jr("Probando otra pista de vídeo…");
+                        sr();
+                        return;
+                      }
+                      if (1 === xvNoVideoTry) {
+                        xvNoVideoTry = 2;
+                        X.relayTs = !0;
+                        console.warn(
+                          "[xuper-vod] Modo Fluido solo audio; reintentando en MPEG-TS"
+                        );
+                        jr("Probando otro formato de vídeo…");
+                        sr();
+                        return;
+                      }
+                      xvNoVideoTry = 3;
+                      X.forceAvc = !1;
+                      X.relayTs = !1;
+                      X.streamMode = "normal";
+                      xr = !0;
+                      xRememberTitleMode(X.playerItem, !1);
+                      Lr();
+                      jr("Modo Fluido no mostró imagen; usando Modo Normal…");
+                      sr();
+                      return;
+                    }
+                  }
                   /* Detector de CONGELAMIENTO del decodificador nativo (VOD):
                      con red y buffer sanos, si currentTime no avanza en 4 s la
                      imagen se trabó. Se reabre el stream en la posición actual
@@ -13850,7 +13928,7 @@
         panelUhd = !1;
       }
       ((i.quality = curQuality),
-        (i.hevc = xHevcCapable()),
+        (i.hevc = X.forceAvc ? !1 : xHevcCapable()),
         (i.uhd = panelUhd));
       var r = X.playerEpisode,
         o = (r && r.id) || (e && e.id) || "",

@@ -131,26 +131,40 @@ function useTmpExecutable(e) {
         });
   });
 }
+function ensureFromAppDir(e) {
+  verifyExecutable(FFMPEG_SRC, function (t) {
+    if (t)
+      return ((FFMPEG = FFMPEG_SRC), setExecState("ok", ""), e(!0, ""));
+    try {
+      fs.chmodSync(FFMPEG_SRC, parseInt("755", 8));
+    } catch (e) {}
+    verifyExecutable(FFMPEG_SRC, function (t) {
+      return t
+        ? ((FFMPEG = FFMPEG_SRC), setExecState("ok", ""), e(!0, ""))
+        : useTmpExecutable(e);
+    });
+  });
+}
 function ensureExecutable(e, t) {
-  return (
-    (e = e || function () {}),
-    "ok" === execState
-      ? e(!0, "")
-      : t || "pending" === execState
-        ? void verifyExecutable(FFMPEG_SRC, function (t) {
-            if (t)
-              return ((FFMPEG = FFMPEG_SRC), setExecState("ok", ""), e(!0, ""));
-            try {
-              fs.chmodSync(FFMPEG_SRC, parseInt("755", 8));
-            } catch (e) {}
-            verifyExecutable(FFMPEG_SRC, function (t) {
-              return t
-                ? ((FFMPEG = FFMPEG_SRC), setExecState("ok", ""), e(!0, ""))
-                : useTmpExecutable(e);
-            });
-          })
-        : e(!1, execError)
-  );
+  e = e || function () {};
+  if ("ok" === execState) return e(!0, "");
+  if (t || "pending" === execState) {
+    /* Si /tmp ya tiene la copia de un arranque anterior, se prueba primero:
+       en TVs cuyo directorio de aplicaciones está montado sin permiso de
+       ejecución se ahorran dos verificaciones de 5 s antes de llegar aquí. */
+    var tmpExists = !1;
+    try {
+      tmpExists = !!fs.statSync(FFMPEG_TMP).size;
+    } catch (n) {}
+    if (tmpExists)
+      return void verifyExecutable(FFMPEG_TMP, function (t) {
+        return t
+          ? ((FFMPEG = FFMPEG_TMP), setExecState("ok", "tmp"), e(!0, ""))
+          : ensureFromAppDir(e);
+      });
+    return void ensureFromAppDir(e);
+  }
+  return e(!1, execError);
 }
 function stopCurrent() {
   if (current) {
@@ -544,22 +558,12 @@ var server = http.createServer(function (e, t) {
     available: function () {
       if ("ok" === execState) return !0;
       if ("noexec" === execState || "missing" === execState) return !1;
-      try {
-        if (fs.accessSync)
-          return (
-            fs.accessSync(
-              FFMPEG,
-              (fs.constants && fs.constants.X_OK) || fs.X_OK || 1
-            ),
-            !0
-          );
-        var e = fs.statSync(FFMPEG);
-        return (
-          "win32" === process.platform || !!(e && e.mode & parseInt("111", 8))
-        );
-      } catch (e) {
-        return !1;
-      }
+      /* Estado "pending": el autotest diferido todavía está verificando o
+         copiando ffmpeg a /tmp (en TVs de 2016 eso puede tardar más que el
+         tiempo que el espectador tarda en dar play). Rechazar Modo Fluido aquí
+         lo mandaba a Normal al instante; el handler HTTP ya espera a que la
+         verificación termine antes de lanzar ffmpeg. */
+      return !0;
     },
     state: function () {
       var out = [],
