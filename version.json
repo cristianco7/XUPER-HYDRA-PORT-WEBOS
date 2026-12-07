@@ -1,10 +1,10 @@
 {
-  "version": "3.1.108",
+  "version": "3.1.109",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.108/com.webosflux.xuptertv.fidelity_3.1.108_all.ipk",
-  "sha256": "fd78b62de738d9bda140bf5b7e909de0aaa5d872e4f657f374e7e9aec742f072",
-  "changelog": "v3.1.108: (1) Se purgan una sola vez las preferencias POR TÍTULO que quedaron en Modo Fluido por las activaciones automáticas de versiones anteriores: eso era lo que hacía que un título concreto abriera siempre en Fluido aunque el ajuste global fuera Normal. (2) Diagnóstico → Ver Modo Fluido ahora muestra el modo guardado del título, el ajuste global y el ÚLTIMO intento de abrir un título con el error exacto del servicio (antes se descartaba el errorText y solo se veía un aviso genérico). (3) Si Modo Fluido no se puede resolver, la app guarda Normal para ese título y deja de mostrar Fluido mientras reproduce por el camino Normal. Mantiene todo lo de 3.1.107 y anteriores.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.109/com.webosflux.xuptertv.fidelity_3.1.109_all.ipk",
+  "sha256": "1635487c6c395ff7cbc1187cd13eda51227f580e2766e9de0085de3b3e7778f4",
+  "changelog": "v3.1.109: (1) Modo Fluido automático queda desactivado por completo en TVs webOS 4+ y modelos modernos: si Normal da imagen (aunque se vea con tirones), la app ya no se cambia sola a Fluido y por lo tanto no puede dejar la película en negro. El rescate automático se mantiene únicamente en webOS 1/2/3 y modelos UB/UF/UG/LF, que son los que sí necesitan el relay para decodificar. (2) Diagnóstico → Ver Modo Fluido ahora indica el MOTIVO del modo actual (elegido a mano, automático por error, automático porque Normal no dio imagen, automático por cambio de idioma) y si el automático está permitido, bloqueado o desactivado en esa TV. (3) Si Modo Fluido automático no dio imagen, la app vuelve a Normal y deja de reintentar en ese título. Mantiene todo lo de 3.1.108 y anteriores.",
   "releaseDate": "2026-12-07",
   "releasedAt": "2026-12-07T00:00:00Z"
 }
