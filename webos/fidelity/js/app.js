@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.109";
+  var APP_VERSION = "3.1.110";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13485,11 +13485,15 @@
             }, 0)
           );
         }
-        /* Error 2 (MEDIA_ERR_NETWORK) en VOD: es transitorio. Antes de degradar
-           el motor a Modo Fluido, se reabre una vez la MISMA fuente con un
-           token nuevo (lo que el espectador hacía alternando modos a mano).
-           Sólo si eso también falla entra la cadena de copia/Fluido. */
-        if (2 === t && "vod" === X.playerMode && X.playerItem) {
+        /* Error 2 (MEDIA_ERR_NETWORK) o error 4 (MEDIA_ERR_SRC_NOT_SUPPORTED) en
+           VOD Normal: puede ser un corte transitorio del segmento/CDN tras unos
+           segundos. Antes de degradar o rendirse, se reabre una vez la MISMA
+           fuente con un token nuevo (retomando la posición actual en sr()). */
+        if (
+          (2 === t || (4 === t && "normal" === X.streamMode)) &&
+          "vod" === X.playerMode &&
+          X.playerItem
+        ) {
           var netKey =
             (Ln(X.playerItem) || Sn(X.playerItem) || "") +
             "|" +
@@ -13500,7 +13504,9 @@
           }
           if (vodNetRetries < 1) {
             vodNetRetries++;
-            console.warn("[xuper-vod] error 2 de red; reabriendo la misma fuente");
+            console.warn(
+              "[xuper-vod] error " + t + "; reabriendo la misma fuente"
+            );
             jr("Reconectando vídeo…");
             setTimeout(function () {
               "vod" === X.playerMode && X.playerItem && sr();
@@ -13597,7 +13603,14 @@
         )
           return;
         ((X.streamError =
-          "No se pudo abrir el stream (código " + (t || "error") + ")"),
+          "No se pudo abrir el stream (código " +
+          (t || "error") +
+          ")" +
+          ("vod" === X.playerMode &&
+            "normal" === X.streamMode &&
+            !xSmoothAutoAllowed()
+            ? " — Prueba Modo Fluido"
+            : "")),
           xe.classList.remove("is-active"),
           Te && (Te.style.display = "block"),
           jr(X.streamError));
