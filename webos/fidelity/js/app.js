@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.107";
+  var APP_VERSION = "3.1.108";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -1386,7 +1386,7 @@
         X.playback.hasOwnProperty(t) &&
           void 0 !== e[t] &&
           (X.playback[t] = e[t]);
-    /* v3.1.107 — Modo Fluido YA NO es obligatorio ni se activa por defecto.
+    /* v3.1.108 — Modo Fluido YA NO es obligatorio ni se activa por defecto.
        Las versiones 3.x forzaban y GUARDABAN streamMode = "smooth" en las TVs
        detectadas como legacy; quedaba como si fuera el valor de fábrica y todo
        título abría en Modo Fluido. Ahora el ajuste por defecto es Normal en
@@ -1400,6 +1400,32 @@
           X.playback.streamMode = "normal";
           X.streamMode = "normal";
           K(G, X.playback);
+        }
+      }
+    } catch (e) { }
+    /* v3.1.108 — Purga las preferencias POR TÍTULO que quedaron en Modo Fluido
+       por las activaciones automáticas de versiones anteriores. En el registro
+       viejo no se puede distinguir una elección manual de una automática, así
+       que se borran solo los "true" una única vez; lo que el espectador elija
+       a partir de ahora sí se respeta. Esto es lo que hacía que un título
+       concreto "siempre" abriera en Modo Fluido aunque el ajuste global fuese
+       Normal. */
+    try {
+      if (!localStorage.getItem("xuper_smooth_modes_purged_v1")) {
+        localStorage.setItem("xuper_smooth_modes_purged_v1", "1");
+        var rawModes = localStorage.getItem("xuper_stream_modes_v1");
+        if (rawModes) {
+          var parsedModes = JSON.parse(rawModes),
+            keptModes = {},
+            mk;
+          for (mk in parsedModes)
+            parsedModes.hasOwnProperty(mk) &&
+              !0 !== parsedModes[mk] &&
+              (keptModes[mk] = parsedModes[mk]);
+          localStorage.setItem(
+            "xuper_stream_modes_v1",
+            JSON.stringify(keptModes)
+          );
         }
       }
     } catch (e) { }
@@ -8569,7 +8595,7 @@
         i(r, 296, 188, 268, 60);
         var q = e("div", "dg-btn dg-report-btn focusable", "Ver TV en vivo");
         i(q, 576, 188, 244, 60);
-        /* v3.1.107 — Diagnóstico de Modo Fluido visible de un vistazo: no hace
+        /* v3.1.108 — Diagnóstico de Modo Fluido visible de un vistazo: no hace
            falta generar el reporte completo (que consulta la red y tarda hasta
            45 s). Este botón pide solo `ping`, que devuelve el estado del relay,
            la ruta y la copia de ffmpeg, y las últimas líneas del log. */
@@ -8741,6 +8767,52 @@
               "Modo Fluido automatico en este titulo: " +
               (xSmoothAutoBlocked() ? "bloqueado (queda en Normal)" : "permitido")
             );
+            /* Modo guardado del título: es lo que decidía abrir en Fluido
+               aunque el ajuste global fuese Normal. */
+            try {
+              var smKey = Sn(X.playerItem);
+              lines.push(
+                "Modo guardado de este titulo: " +
+                (smKey && Object.prototype.hasOwnProperty.call(Cn, smKey)
+                  ? Cn[smKey]
+                    ? "Fluido"
+                    : "Normal"
+                  : "sin preferencia (usa el ajuste global)")
+              );
+            } catch (e) { }
+            lines.push(
+              "Ajuste global de reproduccion: " +
+              (X.playback && X.playback.streamMode === "smooth"
+                ? "Fluido"
+                : "Normal")
+            );
+            lines.push("");
+            lines.push("Ultimo intento de abrir un titulo:");
+            if (!xLastResolve) lines.push("  (sin intentos en esta sesion)");
+            else {
+              lines.push(
+                "  modo pedido: " +
+                Ka(xLastResolve.mode) +
+                " | relay: " +
+                (xLastResolve.relay ? "si" : "no") +
+                " | contenedor: " +
+                Ka(xLastResolve.container || "-") +
+                (xLastResolve.retry ? " | reintento Normal" : "")
+              );
+              lines.push(
+                "  resultado: " +
+                (xLastResolve.ok ? "resuelto" : "FALLO") +
+                (xLastResolve.url ? " | reproductor: " + Ka(xLastResolve.url) : "") +
+                " | hace " +
+                Math.max(
+                  0,
+                  Math.round((Date.now() - (xLastResolve.at || 0)) / 1e3)
+                ) +
+                " s"
+              );
+              if (xLastResolve.error)
+                lines.push("  error: " + Ka(xLastResolve.error));
+            }
             lines.push("");
             P(
               "ping",
@@ -10395,6 +10467,11 @@
     xSaveStreamModes();
   }
   var wn = "";
+  /* Último intento de abrir un título: qué modo se pidió, si el servicio
+     resolvió y con qué error exacto. Se muestra en Diagnóstico → Ver Modo
+     Fluido, porque antes el fallo de resolveSmooth se perdía en un aviso
+     genérico y la app seguía diciendo "modo smooth" sin relay. */
+  var xLastResolve = null;
   /* Títulos cuyo Modo Fluido automático ya falló en esta sesión. Todas las
      activaciones automáticas (pantalla negra, error del reproductor) consultan
      este registro: una vez que el relay no arrancó para un título, la app no
@@ -14085,6 +14162,23 @@
           (window.__xuperTiming || (window.__xuperTiming = {})).resolveMs =
             Date.now() - ptT0;
         } catch (e) { }
+        /* Servicio: los fallos llegan como {returnValue:false, errorText}.
+           Antes se descartaba ese texto y solo se veía "no respondió", sin
+           forma de saber la causa real en la TV. */
+        var svcError = String(
+          (n && !1 === n.returnValue && n.errorText) ||
+          (resErr && (resErr.message || resErr)) ||
+          ""
+        );
+        xLastResolve = {
+          at: Date.now(),
+          mode: String(i.playbackMode || "normal"),
+          relay: !!i.forceRelay,
+          container: String(i.container || ""),
+          retry: !!i._retryNormal,
+          ok: !(resErr || !n || !1 === n.returnValue),
+          error: svcError,
+        };
         /* Como XuperMH: si Modo Fluido no se puede resolver, reintenta una vez
            por el camino Normal en lugar de dejar al espectador sin vídeo. */
         if (
@@ -14095,13 +14189,21 @@
           i._retryNormal = !0;
           i.forceRelay = !1;
           i.playbackMode = "normal";
+          /* La app no puede seguir mostrando "Modo Fluido" mientras reproduce
+             por el camino Normal: se guarda Normal para este título y se
+             bloquean las reactivaciones automáticas. */
+          try {
+            setTitleMode(e, !1);
+            xMarkSmoothAutoFailed();
+          } catch (e) { }
           jr("Modo Fluido no respondió, usando Modo Normal…");
           return void P("resolve", i, done);
         }
         if (resErr || !n || !1 === n.returnValue)
           return (
             (X.streamError =
-              "No se pudo resolver el título" + (resErr ? ": " + resErr : "")),
+              "No se pudo resolver el título" +
+              (svcError ? ": " + svcError : "")),
             jr(X.streamError),
             t("")
           );
@@ -14170,6 +14272,12 @@
             setResumePosition(0, null);
           }
         }
+        if (xLastResolve)
+          xLastResolve.url = /127\.0\.0\.1:8787\/[st]\//.test(o)
+            ? "relay"
+            : o
+              ? "normal"
+              : "sin url";
         t(o);
       };
       P(i.forceRelay ? "resolveSmooth" : "resolve", i, done);

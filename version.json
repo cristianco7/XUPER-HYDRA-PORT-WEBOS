@@ -1,10 +1,10 @@
 {
-  "version": "3.1.107",
+  "version": "3.1.108",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.107/com.webosflux.xuptertv.fidelity_3.1.107_all.ipk",
-  "sha256": "01b36e75bedf851c84cf48591b3ecf6416933267bb375f40f570f6d595da226a",
-  "changelog": "v3.1.107: (1) Diagnóstico → nuevo botón \"Ver Modo Fluido\": muestra de un vistazo el estado del relay, si ffmpeg es ejecutable, la ruta y las últimas 14 líneas del log, sin esperar el reporte completo (hasta 45 s). (2) Indica si el Modo Fluido automático quedó bloqueado para el título actual. Mantiene todo lo de 3.1.106 y anteriores.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.108/com.webosflux.xuptertv.fidelity_3.1.108_all.ipk",
+  "sha256": "fd78b62de738d9bda140bf5b7e909de0aaa5d872e4f657f374e7e9aec742f072",
+  "changelog": "v3.1.108: (1) Se purgan una sola vez las preferencias POR TÍTULO que quedaron en Modo Fluido por las activaciones automáticas de versiones anteriores: eso era lo que hacía que un título concreto abriera siempre en Fluido aunque el ajuste global fuera Normal. (2) Diagnóstico → Ver Modo Fluido ahora muestra el modo guardado del título, el ajuste global y el ÚLTIMO intento de abrir un título con el error exacto del servicio (antes se descartaba el errorText y solo se veía un aviso genérico). (3) Si Modo Fluido no se puede resolver, la app guarda Normal para ese título y deja de mostrar Fluido mientras reproduce por el camino Normal. Mantiene todo lo de 3.1.107 y anteriores.",
   "releaseDate": "2026-12-07",
   "releasedAt": "2026-12-07T00:00:00Z"
 }
