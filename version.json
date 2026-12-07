@@ -1,10 +1,10 @@
 {
-  "version": "3.1.106",
+  "version": "3.1.107",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.106/com.webosflux.xuptertv.fidelity_3.1.106_all.ipk",
-  "sha256": "f09988375e1620c25485b5fae2f3fb972be2b06952bf37f6148bf04cc8f1cd14",
-  "changelog": "v3.1.106: (1) Modo Fluido deja de ser obligatorio: se eliminó el valor por defecto \"smooth\" que la app forzaba y guardaba en TVs detectadas como antiguas (por eso aparecía activado sin haber tocado nada) y se restaura Modo Normal una sola vez en equipos donde ese valor quedó guardado. (2) Una vez que el Modo Fluido automático falla en un título, la app ya no lo vuelve a activar sola: queda en Modo Normal y el espectador puede activarlo a mano. (3) Se mantiene el rescate inverso (Modo Fluido -> Normal) y el vigilante de arranque por intento de 3.1.105. Mantiene todo lo de 3.1.105 y anteriores.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.107/com.webosflux.xuptertv.fidelity_3.1.107_all.ipk",
+  "sha256": "01b36e75bedf851c84cf48591b3ecf6416933267bb375f40f570f6d595da226a",
+  "changelog": "v3.1.107: (1) Diagnóstico → nuevo botón \"Ver Modo Fluido\": muestra de un vistazo el estado del relay, si ffmpeg es ejecutable, la ruta y las últimas 14 líneas del log, sin esperar el reporte completo (hasta 45 s). (2) Indica si el Modo Fluido automático quedó bloqueado para el título actual. Mantiene todo lo de 3.1.106 y anteriores.",
   "releaseDate": "2026-12-07",
   "releasedAt": "2026-12-07T00:00:00Z"
 }

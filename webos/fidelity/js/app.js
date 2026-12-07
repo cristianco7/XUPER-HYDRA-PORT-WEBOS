@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.106";
+  var APP_VERSION = "3.1.107";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -1386,7 +1386,7 @@
         X.playback.hasOwnProperty(t) &&
           void 0 !== e[t] &&
           (X.playback[t] = e[t]);
-    /* v3.1.106 — Modo Fluido YA NO es obligatorio ni se activa por defecto.
+    /* v3.1.107 — Modo Fluido YA NO es obligatorio ni se activa por defecto.
        Las versiones 3.x forzaban y GUARDABAN streamMode = "smooth" en las TVs
        detectadas como legacy; quedaba como si fuera el valor de fábrica y todo
        título abría en Modo Fluido. Ahora el ajuste por defecto es Normal en
@@ -8564,13 +8564,19 @@
         ),
           t.appendChild(i(e("div", "sp-hr"), 0, 168, 1478, 1)));
         var n = e("div", "dg-btn focusable", "Analizar red");
-        i(n, 52, 188, 280, 60);
+        i(n, 52, 188, 232, 60);
         var r = e("div", "dg-btn dg-report-btn focusable", "Generar reporte");
-        i(r, 346, 188, 320, 60);
+        i(r, 296, 188, 268, 60);
         var q = e("div", "dg-btn dg-report-btn focusable", "Ver TV en vivo");
-        i(q, 680, 188, 300, 60);
+        i(q, 576, 188, 244, 60);
+        /* v3.1.107 — Diagnóstico de Modo Fluido visible de un vistazo: no hace
+           falta generar el reporte completo (que consulta la red y tarda hasta
+           45 s). Este botón pide solo `ping`, que devuelve el estado del relay,
+           la ruta y la copia de ffmpeg, y las últimas líneas del log. */
+        var qs = e("div", "dg-btn dg-report-btn focusable", "Ver Modo Fluido");
+        i(qs, 832, 188, 268, 60);
         var btnReset = e("div", "dg-btn dg-report-btn focusable", "Nueva Identidad");
-        i(btnReset, 994, 188, 300, 60);
+        i(btnReset, 1112, 188, 268, 60);
         var o = e("div", "dg-summary", 'Pulsa "Analizar red" para empezar.');
         i(o, 52, 262, 1380, 64);
         var s = e("div", "dg-head");
@@ -8708,6 +8714,101 @@
                   rt(q));
               },
               8e3
+            );
+          }),
+          (qs._activate = function () {
+            var lines = [];
+            lines.push("MODO FLUIDO (relay FFmpeg)");
+            lines.push("Version: " + APP_VERSION);
+            lines.push(
+              "Ahora: " +
+              (X.playerMode || "sin reproduccion") +
+              " | modo " +
+              (X.streamMode || "normal") +
+              (X.streamError ? " | error " + Ka(X.streamError) : "")
+            );
+            try {
+              lines.push(
+                "Titulo: " +
+                Ka(
+                  (X.playerItem &&
+                    (X.playerItem.title || X.playerItem.name || X.playerItem.id)) ||
+                  "ninguno"
+                )
+              );
+            } catch (e) { }
+            lines.push(
+              "Modo Fluido automatico en este titulo: " +
+              (xSmoothAutoBlocked() ? "bloqueado (queda en Normal)" : "permitido")
+            );
+            lines.push("");
+            P(
+              "ping",
+              {},
+              function (err, data) {
+                if (err) lines.push("Servicio: " + Ka(err));
+                else if (!data) lines.push("Servicio: sin respuesta");
+                else {
+                  lines.push(
+                    "Servicio: v" +
+                    Ka(data.version || "?") +
+                    " | Node " +
+                    Ka(data.node || "?") +
+                    " | " +
+                    Ka(data.platform || "?")
+                  );
+                  lines.push(
+                    "ffmpeg: " +
+                    (data.relayAvailable ? "disponible" : "NO ejecutable en esta TV") +
+                    (data.ffmpegPath ? " | " + Ka(data.ffmpegPath) : "")
+                  );
+                  var le = data.loadErrors || [];
+                  if (le.length) {
+                    lines.push("Modulos que no cargaron:");
+                    for (var li = 0; li < le.length && li < 8; li++) {
+                      var lx = le[li] || {};
+                      lines.push(
+                        "  " + Ka(lx.module || "?") + ": " + Ka(lx.message || "?")
+                      );
+                    }
+                  }
+                  var rl = data.relayState;
+                  if (rl) {
+                    lines.push(
+                      "Relay: " +
+                      Ka(rl.state || "?") +
+                      (rl.error ? " (" + Ka(rl.error) + ")" : "") +
+                      (rl.running ? " | activo" : " | detenido")
+                    );
+                    if (rl.tmp) lines.push("Copia temporal: " + Ka(rl.tmp));
+                    var rlog = rl.log || [];
+                    lines.push("");
+                    lines.push("Ultimos eventos del relay:");
+                    if (!rlog.length)
+                      lines.push(
+                        "  (vacio) Todavia no se pidio Modo Fluido en esta sesion."
+                      );
+                    for (var ri = 0; ri < rlog.length; ri++)
+                      lines.push("  " + Ka(rlog[ri]));
+                  } else {
+                    lines.push(
+                      "El servicio no informa estado del relay (modulo ffmpeg-relay sin cargar)."
+                    );
+                  }
+                }
+                lines.push("");
+                lines.push(
+                  "Foto de esta pantalla = lo que necesito para ver por que no arranca."
+                );
+                var box = e("div", "dg-report", lines.join("\n"));
+                while (l.firstChild) l.removeChild(l.firstChild);
+                (l.appendChild(box),
+                  (o.className = "dg-summary ok"),
+                  (o.textContent =
+                    "Diagnostico de Modo Fluido listo. Toma una foto de esta pantalla."),
+                  rt(qs));
+              },
+              12e3
             );
           }),
           (btnReset._activate = function () {
@@ -8959,6 +9060,7 @@
           t.appendChild(n),
           t.appendChild(r),
           t.appendChild(q),
+          t.appendChild(qs),
           t.appendChild(btnReset),
           t.appendChild(o),
           t.appendChild(s),
