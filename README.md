@@ -7,7 +7,7 @@
 ![webOS](https://img.shields.io/badge/webOS-1–6-a50034?style=flat-square&logo=lg&logoColor=white)
 ![compatibilidad](https://img.shields.io/badge/webOS-1.x%20a%20versiones%20modernas-4285F4?style=flat-square&logo=lg&logoColor=white)
 ![1920x1080](https://img.shields.io/badge/render-1920%C3%971080-0b7285?style=flat-square)
-![versión](https://img.shields.io/badge/IPK-3.1.105-c91923?style=flat-square)
+![versión](https://img.shields.io/badge/IPK-3.1.107-c91923?style=flat-square)
 ![licencia](https://img.shields.io/badge/c%C3%B3digo-MIT-2ea44f?style=flat-square)
 
 [Instalación](#instalación-en-el-televisor) ·
@@ -37,7 +37,7 @@ misma disposición, mismos recursos gráficos, mismo mando a distancia.
 |---|---|
 | **Compatibilidad objetivo** | webOS 1.x · 2.x · 3.x/3.5 · 4.x · 5.x · 6.x y generaciones posteriores |
 | **ID de paquete** | `com.webosflux.xuptertv.fidelity` |
-| **Versión actual** | `3.1.105` |
+| **Versión actual** | `3.1.107` |
 | **Runtime** | Chromium (web app) + servicio Node del TV |
 | **Dependencias en el TV** | ninguna: FFmpeg viaja dentro del IPK |
 
@@ -63,6 +63,26 @@ misma disposición, mismos recursos gráficos, mismo mando a distancia.
 
 Detalle fino de lo que falta en
 [`DIFERENCIAS_PENDIENTES.md`](webos/fidelity/DIFERENCIAS_PENDIENTES.md).
+
+## Novedades de la 3.1.107
+
+- **Diagnóstico → «Ver Modo Fluido»**: un botón nuevo que muestra al instante el
+  estado del relay, si `ffmpeg` es ejecutable en esa TV, su ruta, los módulos que
+  no cargaron y las últimas líneas del log. Antes había que generar el reporte
+  completo (red + sesión, hasta 45 s).
+- También indica si el **Modo Fluido automático quedó bloqueado** para el título
+  que se está viendo.
+
+## Novedades de la 3.1.106
+
+- **Modo Fluido deja de ser obligatorio.** La app forzaba y guardaba
+  `Modo Fluido = Sí` en las TVs que detectaba como antiguas; ese valor quedaba
+  como si fuera de fábrica y abría todos los títulos en Fluido. Ahora el ajuste
+  por defecto es **Normal** en todas las TVs y el valor forzado se restaura una
+  sola vez.
+- **No se reactiva solo.** Cuando el Modo Fluido automático falla en un título,
+  la app no lo vuelve a activar por su cuenta: queda en Normal y el espectador
+  lo prende a mano si quiere.
 
 ## Novedades de la 3.1.105
 
