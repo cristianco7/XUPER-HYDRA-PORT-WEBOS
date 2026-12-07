@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.108";
+  var APP_VERSION = "3.1.109";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -8765,7 +8765,14 @@
             } catch (e) { }
             lines.push(
               "Modo Fluido automatico en este titulo: " +
-              (xSmoothAutoBlocked() ? "bloqueado (queda en Normal)" : "permitido")
+              (!xSmoothAutoAllowed()
+                ? xSmoothAutoBlocked()
+                  ? "bloqueado (quedo en Normal)"
+                  : "desactivado en esta TV (solo manual)"
+                : "permitido (solo si Normal no da imagen)")
+            );
+            lines.push(
+              "Motivo del modo actual: " + xSmoothReasonText()
             );
             /* Modo guardado del título: es lo que decidía abrir en Fluido
                aunque el ajuste global fuese Normal. */
@@ -8797,6 +8804,9 @@
                 (xLastResolve.relay ? "si" : "no") +
                 " | contenedor: " +
                 Ka(xLastResolve.container || "-") +
+                (xLastResolve.reason
+                  ? " | motivo: " + xSmoothReasonText()
+                  : "") +
                 (xLastResolve.retry ? " | reintento Normal" : "")
               );
               lines.push(
@@ -10453,6 +10463,7 @@
   /* Aplica un modo a un título, lo recuerda y rearma los rescates automáticos. */
   function setTitleMode(item, smooth) {
     X.streamMode = smooth ? "smooth" : "normal";
+    xSmoothReason = smooth ? "manual" : "";
     xRememberTitleMode(item, smooth);
     smoothFallbackKey = "";
     xrKey = "";
@@ -10488,6 +10499,34 @@
     var k = xSmoothAutoKey();
     k && (xSmoothAutoFailed[k] = !0);
   }
+  /* v3.1.109 — Por qué se entró en Modo Fluido: "manual" si lo eligió el
+     espectador, o el rescate automático que lo pidió. Se muestra en
+     Diagnóstico y evita adivinar por qué la app cambió de modo sola. */
+  var xSmoothReason = "";
+  function xSmoothReasonText() {
+    return "manual" === xSmoothReason
+      ? "elegido a mano"
+      : "auto_error" === xSmoothReason
+        ? "automático por error del reproductor"
+        : "auto_novideo" === xSmoothReason
+          ? "automático porque Normal no dio imagen"
+          : "auto_audio" === xSmoothReason
+            ? "automático por cambio de idioma"
+            : "sin registrar";
+  }
+  /* Modo Fluido automático SOLO en TVs que no decodifican HEVC dentro de
+     MPEG-TS de forma fiable (webOS 1/2/3 y modelos UB/UF/UG/LF). En webOS 4+ el
+     reproductor nativo siempre muestra imagen: si el espectador eligió Normal,
+     la app no debe cambiarlo sola. Reportado en webOS 22: la película arrancaba
+     en Normal, el rescate la pasaba a Fluido y ahí quedaba en negro. */
+  function xSmoothAutoAllowed() {
+    if (xSmoothAutoBlocked()) return !1;
+    try {
+      return xIsLegacyTv();
+    } catch (e) {
+      return !1;
+    }
+  }
   function Sn(e) {
     if (!e) return "";
     if (x(e))
@@ -10501,9 +10540,12 @@
   function xn(e) {
     var t = Sn(e);
     t && Cn.hasOwnProperty(t)
-      ? (X.streamMode = Cn[t] ? "smooth" : "normal")
-      : (X.streamMode =
-        "smooth" === X.playback.streamMode ? "smooth" : "normal");
+      ? ((X.streamMode = Cn[t] ? "smooth" : "normal"),
+        (xSmoothReason = Cn[t] ? "manual" : ""))
+      : ((X.streamMode =
+        "smooth" === X.playback.streamMode ? "smooth" : "normal"),
+        (xSmoothReason =
+          "smooth" === X.streamMode ? "manual" : ""));
   }
   function Tn(e, t) {
     setTitleMode(e, t);
@@ -11765,11 +11807,17 @@
       } else sr();
     else if (rr(e)) {
       ((Gi = Date.now() + 5e3), jr("Idioma cambiado"));
+    } else if (!xSmoothAutoAllowed()) {
+      /* En TVs donde Normal siempre muestra imagen (webOS 4+), la app no debe
+         saltar sola a Modo Fluido: se avisa que esta TV no cambia el idioma en
+         este título en lugar de cambiar de modo. */
+      jr("Esta TV no puede cambiar el idioma en este título");
     } else {
       /* Si la TV no soporta conmutar audio nativo en Modo Normal, se activa
          Modo Fluido con la pista de audio seleccionada para que el relay
          entregue el stream remultiplexado en español/idioma elegido. */
       jr("Activando Modo Fluido para idioma " + (nr(n) || "seleccionado") + "…");
+      xSmoothReason = "auto_audio";
       X.streamMode = "smooth";
       sr();
     }
@@ -13527,9 +13575,10 @@
         ) {
           var n = X.playerItem,
             r = Ln(n) || Sn(n);
-          if (!xSmoothAutoBlocked() && wn !== r)
+          if (xSmoothAutoAllowed() && wn !== r)
             return (
               (wn = r),
+              (xSmoothReason = "auto_error"),
               (X.streamMode = "smooth"),
               jr("Reintentando película en modo compatible…"),
               void setTimeout(function () {
@@ -13723,8 +13772,9 @@
                     X.playerItem
                   ) {
                     var noVideoKey = (Ln(X.playerItem) || Sn(X.playerItem)) + "|no_video";
-                    if (!xSmoothAutoBlocked() && wn !== noVideoKey) {
+                    if (xSmoothAutoAllowed() && wn !== noVideoKey) {
                       wn = noVideoKey;
+                      xSmoothReason = "auto_novideo";
                       X.streamMode = "smooth";
                       Lr();
                       jr("Optimizando imagen con Modo Fluido…");
@@ -14175,6 +14225,7 @@
           mode: String(i.playbackMode || "normal"),
           relay: !!i.forceRelay,
           container: String(i.container || ""),
+          reason: String(xSmoothReason || ""),
           retry: !!i._retryNormal,
           ok: !(resErr || !n || !1 === n.returnValue),
           error: svcError,
