@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.104";
+  var APP_VERSION = "3.1.105";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13163,9 +13163,11 @@
         var n = /[?&]start=(\d+)/.exec(e);
         ((Cr = n ? parseInt(n[1], 10) : 0),
           (function (e) {
-            /* El vigilante anti-pantalla-negra se rearma por título. Antes solo
-               disparaba una vez por sesión: el segundo intento en Modo Fluido
-               se quedaba en "Conectando" indefinidamente. */
+            /* El vigilante anti-pantalla-negra se arma en CADA carga del relay,
+               no una vez por título. En webOS 22 se reportó el caso: el primer
+               intento caía a Normal (xr = true), Normal no daba imagen y el
+               rescate automático volvía a Modo Fluido, pero sin vigilante la
+               pantalla quedaba negra para siempre ("no avanza ni nada"). */
             var wkey =
               String((X.playerItem && X.playerItem.id) || "") +
               "|" +
@@ -13180,10 +13182,11 @@
               (xvNoVideoTry = 0));
             (Lr(),
               kr(e) &&
-              !xr &&
               (Sr = setTimeout(function () {
                 ((Sr = null),
                   !xe ||
+                  "player" !== X.screen ||
+                  gr !== e ||
                   xe.readyState >= 2 ||
                   (console.warn(
                     "[relay] Watchdog: Modo Fluido no arrancó en 15 s, volviendo a Modo Normal..."
@@ -13192,9 +13195,12 @@
                     (X.streamMode = "normal"),
                     xRememberTitleMode(X.playerItem, !1),
                     /* No rebotar Normal → Fluido para este título: ya se
-                       comprobó que el relay no arranca aquí. */
+                       comprobó que el relay no arranca aquí. La clave debe ser
+                       la misma que usa el rescate de "Normal sin imagen", o el
+                       rebote se repetiría en bucle cada 15 s. */
                     (wn =
-                      Ln(X.playerItem) || Sn(X.playerItem) || wn),
+                      (Ln(X.playerItem) || Sn(X.playerItem) || "") +
+                      "|no_video"),
                     jr("Modo Fluido no respondió, usando Modo Normal…"),
                     sr()));
               }, 15e3)));
