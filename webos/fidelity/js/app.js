@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.114";
+  var APP_VERSION = "3.1.115";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -3727,6 +3727,62 @@
       left > scroll + railImageWindow(viewportWidth) + 400
     );
   }
+  /* v3.1.115 — Carátulas por el proxy local cuando la imagen directa falla.
+     En varias redes el DNS del operador devuelve NXDOMAIN o datos envenenados
+     para los hosts de imágenes del portal (el mismo bloqueo que el vídeo ya
+     esquiva con DoH). El <img> usa el resolver nativo de la TV, así que aquí
+     se reintenta una sola vez por el proxy del servicio (DoH + IP directa).
+     No toca reproducción ni el riel: sólo cambia el src de la imagen. */
+  var xImgProxyCache = {};
+  function xPosterProxyFallback(img, onGiveUp) {
+    if (!img) return !1;
+    var original = img.getAttribute("data-poster-src") || "";
+    if (!/^https?:\/\//i.test(original)) return !1;
+    var cached = xImgProxyCache[original];
+    if (cached) {
+      /* Al desalojar y recargar un riel, loadImg() vuelve a poner la URL
+         directa: se reapunta a la copia ya resuelta sin pedirla otra vez. */
+      if (img.src === cached) return !1;
+      img.src = cached;
+      return !0;
+    }
+    if (img._proxyPending) return !0;
+    img._proxyPending = !0;
+    P("imageProxy", { url: original }, function (err, res) {
+      img._proxyPending = !1;
+      if (!err && res && !1 !== res.returnValue && res.url) {
+        var keys = Object.keys(xImgProxyCache);
+        if (keys.length > 300) delete xImgProxyCache[keys[0]];
+        xImgProxyCache[original] = res.url;
+        img.src = res.url;
+        return;
+      }
+      if (onGiveUp) onGiveUp();
+    });
+    return !0;
+  }
+  function wirePosterFailover(img, card, goldItem, gold) {
+    var giveUp = function () {
+      img.style.display = "none";
+      if (card) {
+        card.classList.add("is-img-error");
+        if (gold) addGoldPosterFallback(card, goldItem);
+      }
+    };
+    img.onerror = function () {
+      if (
+        this.src &&
+        0 === this.src.indexOf("https://") &&
+        !this._httpFallback
+      ) {
+        this._httpFallback = !0;
+        this.src = this.src.replace("https://", "http://");
+        return;
+      }
+      if (xPosterProxyFallback(this, giveUp)) return;
+      giveUp();
+    };
+  }
   function addGoldPosterFallback(card, item) {
     if (!card || card.querySelector(".p-fallback")) return;
     var title = String(
@@ -3751,22 +3807,7 @@
     if (t && t.poster) {
       var d = e("img", "p-img");
       (d.setAttribute("data-poster-src", t.poster),
-        (d.onerror = function () {
-          if (
-            this.src &&
-            0 === this.src.indexOf("https://") &&
-            !this._httpFallback
-          )
-            return (
-              (this._httpFallback = !0),
-              void (this.src = this.src.replace("https://", "http://"))
-            );
-          this.style.display = "none";
-          if (l) {
-            l.classList.add("is-img-error");
-            s.gold && addGoldPosterFallback(l, t);
-          }
-        }),
+        wirePosterFailover(d, l, t, !!(s && s.gold)),
         l.appendChild(d));
     } else if (s.gold) {
       addGoldPosterFallback(l, t);
@@ -5560,19 +5601,7 @@
     if (d) {
       var c = e("img", "bento-img");
       (c.setAttribute("data-poster-src", d),
-        (c.onerror = function () {
-          if (
-            this.src &&
-            0 === this.src.indexOf("https://") &&
-            !this._httpFallback
-          )
-            return (
-              (this._httpFallback = !0),
-              void (this.src = this.src.replace("https://", "http://"))
-            );
-          this.style.display = "none";
-          if (l) l.classList.add("is-img-error");
-        }),
+        wirePosterFailover(c, l, t, !1),
         l.appendChild(c));
     }
     return (
@@ -6069,14 +6098,7 @@
       if (itemData.poster) {
         var img = e("img", "p-img");
         img.setAttribute("data-poster-src", itemData.poster);
-        img.onerror = function () {
-          if (this.src && 0 === this.src.indexOf("https://") && !this._httpFallback) {
-            this._httpFallback = !0;
-            return void (this.src = this.src.replace("https://", "http://"));
-          }
-          this.style.display = "none";
-          if (card) card.classList.add("is-img-error");
-        };
+        wirePosterFailover(img, card, itemData, !1);
         card.appendChild(img);
       }
       card.appendChild(e("div", "p-shade"));
@@ -6476,14 +6498,7 @@
         if (it.poster) {
           var pImg = e("img", "p-img");
           pImg.setAttribute("data-poster-src", it.poster);
-          pImg.onerror = function () {
-            if (this.src && 0 === this.src.indexOf("https://") && !this._httpFallback) {
-              this._httpFallback = !0;
-              this.src = this.src.replace("https://", "http://");
-              return;
-            }
-            this.style.display = "none";
-          };
+          wirePosterFailover(pImg, card, it, !1);
           card.appendChild(pImg);
         }
 
@@ -8890,6 +8905,25 @@
             lines.push(
               "Motivo del modo actual: " + xSmoothReasonText()
             );
+            if (xSmoothExit)
+              lines.push(
+                "Ultima salida de Modo Fluido: " +
+                  Ka(xSmoothExit.reason) +
+                  " | contenedor: " +
+                  Ka(xSmoothExit.container || "-") +
+                  " | videoWidth=" +
+                  (xSmoothExit.width || 0) +
+                  " cuadros=" +
+                  (xSmoothExit.frames < 0 ? "no informa" : xSmoothExit.frames) +
+                  " bytesVideo=" +
+                  (xSmoothExit.bytes < 0 ? "no informa" : xSmoothExit.bytes) +
+                  " | hace " +
+                  Math.max(
+                    0,
+                    Math.round((Date.now() - (xSmoothExit.at || 0)) / 1e3)
+                  ) +
+                  " s"
+              );
             /* Modo guardado del título: es lo que decidía abrir en Fluido
                aunque el ajuste global fuese Normal. */
             try {
@@ -10583,6 +10617,7 @@
     xSmoothReason = smooth ? "manual" : "";
     xRememberTitleMode(item, smooth);
     smoothFallbackKey = "";
+    smoothTsRetryKey = "";
     xrKey = "";
     xr = !1;
   }
@@ -13139,12 +13174,21 @@
        poder rearmarse en el siguiente título (antes quedaba desactivado para
        toda la sesión y el segundo intento se quedaba en "Conectando"). */
     xrKey = "",
-    smoothFallbackKey = "";
+    smoothFallbackKey = "",
+    /* v3.1.115 — Título para el que ya se reintentó Modo Fluido en MPEG-TS
+       tras un error del fMP4. Evita reintentos en bucle, pero permite caer a
+       Normal si el TS también falla. */
+    smoothTsRetryKey = "";
   /* Rescate cuando Modo Fluido entrega AUDIO SIN IMAGEN (reportado en varias
      TVs, sobre todo webOS 3.x: se escucha pero la pantalla queda negra). Se
      reintenta por pasos: 0 pedir H.264, 1 pedir MPEG-TS, 2 rendirse a Normal. */
   var xvNoVideoKey = "",
     xvNoVideoTry = 0;
+  /* v3.1.115 — Última salida automática de Modo Fluido: qué se detectó y con
+     qué medidas. Se muestra en Diagnóstico → Ver Modo Fluido para distinguir
+     "de verdad no había imagen" de un contador de cuadros roto que apagaba el
+     modo a los pocos segundos. */
+  var xSmoothExit = null;
   /* URL del relay Modo Fluido (/s/<token>.mp4) con sus parámetros:
      - start=<s>: reanudar en una posición (el relay hace -ss).
      - aac=1: transcodifica el audio con aresample=async=1 (corrige la deriva
@@ -13192,6 +13236,32 @@
       }
     } catch (e) { }
     return a > b ? a : b;
+  }
+  /* Bytes de vídeo decodificados. En webOS 4+ (Chromium) es la señal más fiable
+     de que el decodificador saca imagen aunque el contador de cuadros informe
+     0 por un fallo de la plataforma. Devuelve -1 si la TV no lo expone. */
+  function xVideoDecodedBytes() {
+    if (!xe) return -1;
+    try {
+      if ("number" === typeof xe.webkitVideoDecodedByteCount)
+        return xe.webkitVideoDecodedByteCount;
+    } catch (e) { }
+    return -1;
+  }
+  /* v3.1.115 — "Sin imagen" de verdad: sólo cuando NINGUNA señal acredita
+     vídeo (ni ancho, ni cuadros, ni bytes decodificados). Antes bastaba un
+     contador de cuadros en 0 —roto en varias TVs webOS 4+— para expulsar al
+     espectador de Modo Fluido a los pocos segundos de estar viéndose bien. */
+  function xSmoothHasNoImage() {
+    if (!xe) return !1;
+    var bytes = xVideoDecodedBytes();
+    if (bytes > 0) return !1;
+    if ((xe.videoWidth || 0) > 0) {
+      var fr = xDecodedFrames();
+      if (fr < 0) return bytes >= 0 && 0 === bytes;
+      return 0 === fr;
+    }
+    return !0;
   }
   function xDroppedFrames() {
     if (!xe) return -1;
@@ -13559,6 +13629,7 @@
                  del título anterior. */
               (X.forceAvc = !1),
               (X.relayTs = !1),
+              (smoothTsRetryKey = ""),
               (xvNoVideoTry = 0));
             (Lr(),
               kr(e) &&
@@ -13572,6 +13643,14 @@
                     "[relay] Watchdog: Modo Fluido no arrancó en 15 s, volviendo a Modo Normal..."
                   ),
                     (xr = !0),
+                    (xSmoothExit = {
+                      reason: "timeout_15s",
+                      container: X.relayTs ? "ts" : "mp4",
+                      width: xe ? xe.videoWidth || 0 : 0,
+                      frames: xDecodedFrames(),
+                      bytes: xVideoDecodedBytes(),
+                      at: Date.now(),
+                    }),
                     /* v3.1.112 — Si el espectador eligió Modo Fluido a mano,
                        esta caída es SOLO para esta reproducción: no se guarda
                        Normal ni se bloquea el automático. Su elección queda
@@ -13675,9 +13754,45 @@
               (Ln(sfItem) || Sn(sfItem) || "") +
               "|" +
               String((X.playerEpisode && X.playerEpisode.id) || "");
-          if (smoothFallbackKey !== sfKey)
+          if (!X.relayTs && smoothTsRetryKey !== sfKey) {
+            smoothTsRetryKey = sfKey;
+            /* v3.1.115 — Antes de abandonar Modo Fluido, probar el MISMO relay
+               en MPEG-TS. En webOS 4/5/6 el decodificador puede rechazar el
+               fMP4+HEVC a los pocos segundos aunque el MPEG-TS nativo (el
+               mismo que usa Modo Normal) se vea perfecto: antes se caía a
+               Normal sin darle esa oportunidad. Una sola vez por título. */
+            X.relayTs = !0;
+            X.forceAvc = !1;
+            X.__xvNoVideoClock = void 0;
+            xSmoothExit = {
+              reason: "error_" + t + " (reintento MPEG-TS)",
+              container: "mp4",
+              width: xe ? xe.videoWidth || 0 : 0,
+              frames: xDecodedFrames(),
+              bytes: xVideoDecodedBytes(),
+              at: Date.now(),
+            };
+            Lr();
+            jr("Probando Modo Fluido en otro formato…");
+            setTimeout(function () {
+              "vod" === X.playerMode &&
+                X.playerItem === sfItem &&
+                ("smooth" === X.streamMode || "relay" === X.streamMode) &&
+                sr();
+            }, 0);
+            return;
+          }
+          if (smoothFallbackKey !== sfKey) {
+            smoothFallbackKey = sfKey;
+            xSmoothExit = {
+              reason: "error_" + t,
+              container: X.relayTs ? "ts" : "mp4",
+              width: xe ? xe.videoWidth || 0 : 0,
+              frames: xDecodedFrames(),
+              bytes: xVideoDecodedBytes(),
+              at: Date.now(),
+            };
             return (
-              (smoothFallbackKey = sfKey),
               xMarkSmoothAutoFailed(),
               (wn = Ln(sfItem) || Sn(sfItem) || wn),
               (X.streamMode = "normal"),
@@ -13691,6 +13806,7 @@
                   sr();
               }, 0)
             );
+          }
         }
         if (
           4 === t &&
@@ -13961,7 +14077,7 @@
                     !xe.ended &&
                     !X.streamError &&
                     (xe.readyState || 0) >= 2 &&
-                    (!xe.videoWidth || 0 === xDecodedFrames()) &&
+                    xSmoothHasNoImage() &&
                     (xe.currentTime || 0) > 2
                   ) {
                     var nvKey =
@@ -13978,15 +14094,15 @@
                     var nvClock = xe.currentTime || 0;
                     /* v3.1.112 — No se declara "sin imagen" con una sola
                        muestra: primero se anota el reloj y sólo se actúa si,
-                       tras 6 s, el tiempo de reproducción avanzó al menos
-                       1,5 s (el audio avanza de verdad). Así el arranque lento
+                       tras 10 s, el tiempo de reproducción avanzó al menos
+                       2 s (el audio avanza de verdad). Así el arranque lento
                        del relay no expulsa al espectador de Modo Fluido. */
                     if (void 0 === X.__xvNoVideoClock) {
                       X.__xvNoVideoClock = nvClock;
                       X.__xvNoVideoAt = nvNow;
                     } else if (
-                      nvNow > (X.__xvNoVideoAt || 0) + 6e3 &&
-                      nvClock > X.__xvNoVideoClock + 1.5
+                      nvNow > (X.__xvNoVideoAt || 0) + 1e4 &&
+                      nvClock > X.__xvNoVideoClock + 2
                     ) {
                       X.__xvNoVideoAt = nvNow;
                       X.__xvNoVideoClock = nvClock;
@@ -14015,6 +14131,14 @@
                       xvNoVideoTry = 3;
                       X.forceAvc = !1;
                       X.relayTs = !1;
+                      xSmoothExit = {
+                        reason: "sin_imagen",
+                        container: "ts",
+                        width: xe ? xe.videoWidth || 0 : 0,
+                        frames: xDecodedFrames(),
+                        bytes: xVideoDecodedBytes(),
+                        at: Date.now(),
+                      };
                       X.streamMode = "normal";
                       xr = !0;
                       /* v3.1.112 — Elección manual: se cae a Normal sólo para

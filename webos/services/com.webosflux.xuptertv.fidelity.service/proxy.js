@@ -235,6 +235,88 @@ function isCacheFlyHost(e, t) {
     /swzablvpm|kyalbhxgw|m3x8o50te|qnrgmzpcw|faolmbghu/i.test(String(e || ""))
   );
 }
+/* v3.1.115 — Sirve una carátula a través del proxy local. Resuelve el host por
+   DoH (resolveHostIp), igual que el vídeo, para que el DNS secuestrado del
+   operador no rompa las imágenes del portal. No usa tokens ni activeStreams:
+   cargar carátulas nunca interrumpe la reproducción. */
+function imageError(t, code, msg) {
+  try {
+    t.writeHead(code, {
+      "Content-Type": "text/plain",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+    });
+    t.end(msg || "image error");
+  } catch (e) {}
+}
+function serveImage(e, t, r, depth) {
+  var u = fromBase64Url(r || "");
+  if (!/^https?:\/\//i.test(u)) return imageError(t, 400, "url invalida");
+  if ((depth || 0) > 2) return imageError(t, 502, "demasiadas redirecciones");
+  var rec = {
+    url: u,
+    headers: {
+      "User-Agent": "Ranger/4.9.4-17294ac0",
+      Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+    },
+    resolvedIp: "",
+  };
+  resolveHostIp(rec, function (ip) {
+    var q = mediaRequest(rec, "GET", {}, ip),
+      done = !1,
+      req = (q.secure ? https : http).request(
+        q.options,
+        function (res) {
+          var st = res.statusCode || 0;
+          if (st >= 300 && st < 400 && res.headers.location) {
+            res.resume();
+            done = !0;
+            try {
+              req.abort();
+            } catch (err) {}
+            var next = "";
+            try {
+              next = urlmod.resolve(u, String(res.headers.location));
+            } catch (err) {}
+            return next
+              ? serveImage(e, t, base64Url(next), (depth || 0) + 1)
+              : imageError(t, 502, "redireccion invalida");
+          }
+          var ct = String(res.headers["content-type"] || "").toLowerCase();
+          if (st >= 400 || 0 !== ct.indexOf("image/")) {
+            res.resume();
+            done = !0;
+            return imageError(t, st >= 400 ? 502 : 415, "sin imagen");
+          }
+          var h = {
+            "Content-Type": ct,
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "private, max-age=86400",
+          };
+          if (res.headers["content-length"])
+            h["Content-Length"] = res.headers["content-length"];
+          t.writeHead(200, h);
+          res.pipe(t);
+        }
+      );
+    req.setTimeout(15e3, function () {
+      if (!done) {
+        done = !0;
+        try {
+          req.abort();
+        } catch (err) {}
+        imageError(t, 504, "timeout de imagen");
+      }
+    });
+    req.on("error", function () {
+      if (!done) {
+        done = !0;
+        imageError(t, 502, "fallo de red");
+      }
+    });
+    req.end();
+  });
+}
 function mediaRequest(e, t, r, n) {
   var o = urlmod.parse(e.url || ""),
     s = o.hostname,
@@ -977,12 +1059,17 @@ function handler(e, t) {
       }),
       void t.end("aborted")
     );
+  /* v3.1.115 — Carátulas por el proxy local (DoH). El DNS nativo del operador
+     devuelve NXDOMAIN o respuestas envenenadas para los hosts de imágenes del
+     portal; este camino resuelve igual que el vídeo y NO toca el registro de
+     tokens ni la lista de streams activos, así que nunca corta la reproducción. */
+  var imgRoute = /^\/img\/([A-Za-z0-9_-]+)$/.exec((e.url || "").split("?")[0]);
+  if (imgRoute) return void serveImage(e, t, imgRoute[1]);
   var r = /^\/sub\/([a-f0-9]{24})\.srt$/.exec(e.url || "");
   if (r) {
     var n = subtitleTokens[r[1]];
     return n
-      ? void sendSubtitle(e, t, n)
-      : (t.writeHead(410, {
+      ? void sendSubtitle(e, t, n)      : (t.writeHead(410, {
           "Content-Type": "text/plain",
           "Access-Control-Allow-Origin": "*",
         }),
@@ -1090,6 +1177,7 @@ module.exports = {
   start: start,
   add: add,
   addSubtitle: addSubtitle,
+  base64Url: base64Url,
   baseUrl: baseUrl,
   port: function () {
     return port;

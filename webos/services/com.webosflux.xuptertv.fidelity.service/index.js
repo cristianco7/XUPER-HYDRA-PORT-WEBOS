@@ -512,6 +512,19 @@ function startHttpApi() {
       });
     }
   }),
+  /* v3.1.115 — URL de carátula a través del proxy local (DoH). La app la pide
+     sólo cuando la imagen directa falla; el DNS nativo del operador suele
+     devolver NXDOMAIN/envenenado para los hosts de imágenes del portal. */
+  service.register("imageProxy", function (e) {
+    var a = (e && e.payload) || {},
+      u = String(a.url || "");
+    if (!/^https?:\/\//i.test(u)) return fail(e, "URL de imagen invalida");
+    if (!needModule(e, proxy, "./proxy")) return;
+    proxy.start(function (r) {
+      if (r) return fail(e, r);
+      respond(e, null, { url: proxy.baseUrl() + "/img/" + proxy.base64Url(u) });
+    });
+  }),
   service.register("liveChannels", function (e) {
     if (needModule(e, magis, "./magis")) {
       var r = e.payload || {};
