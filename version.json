@@ -1,10 +1,10 @@
 {
-  "version": "3.1.113",
+  "version": "3.1.114",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.113/com.webosflux.xuptertv.fidelity_3.1.113_all.ipk",
-  "sha256": "3634efa81a6472531a4387bbe1201446f53e116ef1d8bf6f2d49f9fbaa336874",
-  "changelog": "v3.1.113: (1) El catálogo ya no cae en MovieZone antes de tiempo: el respaldo espera 15 s (antes 6 s) y, si el portal todavía está activando la sesión, se reprograma, así el portal siempre tiene una oportunidad real y MovieZone queda como último recurso. (2) El reporte de soporte informa de dónde salió el catálogo (portal XuperTV o respaldo MovieZone) con la cantidad de títulos. Incluye todo lo de 3.1.112: Modo Fluido elegido a mano ya no se desactiva solo.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.114/com.webosflux.xuptertv.fidelity_3.1.114_all.ipk",
+  "sha256": "70f843db7df8bc3db31b364c559c10e16facf032d0658d41b07f1c2287af6e8b",
+  "changelog": "v3.1.114: (1) Nuevo aviso de donaciones voluntarias al inicio (Binance, PayPal y Bre-B con sus códigos QR), una sola vez por televisor y siempre disponible en Ajustes > Donaciones; se muestra después del aviso de Telegram y nunca apilado. (2) Corregido el QR de Telegram de Ayuda y Feedback y Compartir APP: el anterior apuntaba a un enlace interno que no permitía unirse; ahora usa el enlace de invitación vigente. Incluye todo lo de 3.1.113: el catálogo ya no cae en MovieZone antes de tiempo.",
   "releaseDate": "2026-12-09",
   "releasedAt": "2026-12-09T00:00:00Z"
 }
