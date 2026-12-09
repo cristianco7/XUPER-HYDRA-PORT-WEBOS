@@ -1509,17 +1509,31 @@ function home(e, r, t) {
     }
     finish(errOrig);
   };
-  var homeTimer = setTimeout(function () {
+  /* v3.1.113 — El respaldo MovieZone ya NO gana la carrera a los 6 s.
+     Antes, un arranque en frío (v3/snToken + v8/active por DoH, más la
+     descarga del pool de semillas) tardaba más de 6 s y el catálogo entero
+     salía de MovieZone aunque el portal respondiera 1-2 s después: el
+     espectador veía "MovieZone" sin que el portal llegara a cargar.
+     Ahora: (1) si el portal todavía está activando la sesión, se espera; y
+     (2) el respaldo solo entra a los 15 s, por debajo del timeout de 21 s
+     con el que la app llama al servicio, así el portal siempre tiene una
+     oportunidad real y MovieZone queda como último recurso. */
+  var homeHedge = function () {
     if (responded) return;
+    if (sessionStarting) {
+      homeTimer = setTimeout(homeHedge, 1e4);
+      return;
+    }
     if (moviezone) {
-      console.log("[magis] portal demoró >6s en responder para " + e + ", recurriendo a MovieZone");
+      console.log("[magis] portal demoró >15s en responder para " + e + ", recurriendo a MovieZone");
       moviezone.home(e, r, function (mzErr, mzData) {
         if (!mzErr && mzData && mzData.items && mzData.items.length) {
           return finish(null, mzData);
         }
       });
     }
-  }, 6000);
+  };
+  var homeTimer = setTimeout(homeHedge, 15000);
   ensureSession(function (s) {
     if (s) return tryFallback(s);
     call(
