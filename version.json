@@ -1,10 +1,10 @@
 {
-  "version": "3.1.111",
+  "version": "3.1.112",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.111/com.webosflux.xuptertv.fidelity_3.1.111_all.ipk",
-  "sha256": "f43dee8e4e11a7833d125c8f63550957f03e295b138e850b067d7a573c560866",
-  "changelog": "v3.1.111: (1) En Modo Fluido, el vigilante de solo audio (pantalla negra) ahora detecta también cuando fMP4 informa videoWidth > 0 pero decodifica 0 cuadros (xDecodedFrames() === 0, típico de HEVC sin tag hvc1 en webOS 22/4+). (2) En TVs webOS 4+ salta directo a MPEG-TS (X.relayTs = true) en lugar de reiniciar la misma URL fMP4. Mantiene todo lo de 3.1.110 y anteriores.",
-  "releaseDate": "2026-12-07",
-  "releasedAt": "2026-12-07T00:00:00Z"
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.112/com.webosflux.xuptertv.fidelity_3.1.112_all.ipk",
+  "sha256": "a98916b862d707caf96ad3b6980d438efb92b7b950a011ae427e7d97cb0e9c39",
+  "changelog": "v3.1.112: (1) Modo Fluido elegido a mano ya no se desactiva solo: si el relay no arranca o no da imagen, se vuelve a Normal solo en esa reproducción y la preferencia del espectador queda guardada (no se escribe Normal ni se bloquea el automático). (2) xDecodedFrames() consulta webkitDecodedFrameCount y getVideoPlaybackQuality() y usa el mayor, evitando expulsar de Fluido a TVs cuyo primer contador existe pero queda en 0. (3) La detección de 'solo audio' exige dos muestras con el reloj de reproducción avanzando al menos 1,5 s, para no dar falsos positivos en el arranque lento del relay. Mantiene todo lo de 3.1.111 y anteriores.",
+  "releaseDate": "2026-12-08",
+  "releasedAt": "2026-12-08T00:00:00Z"
 }
