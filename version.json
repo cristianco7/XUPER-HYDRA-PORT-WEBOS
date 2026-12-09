@@ -1,10 +1,10 @@
 {
-  "version": "3.1.112",
+  "version": "3.1.113",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.112/com.webosflux.xuptertv.fidelity_3.1.112_all.ipk",
-  "sha256": "a98916b862d707caf96ad3b6980d438efb92b7b950a011ae427e7d97cb0e9c39",
-  "changelog": "v3.1.112: (1) Modo Fluido elegido a mano ya no se desactiva solo: si el relay no arranca o no da imagen, se vuelve a Normal solo en esa reproducción y la preferencia del espectador queda guardada (no se escribe Normal ni se bloquea el automático). (2) xDecodedFrames() consulta webkitDecodedFrameCount y getVideoPlaybackQuality() y usa el mayor, evitando expulsar de Fluido a TVs cuyo primer contador existe pero queda en 0. (3) La detección de 'solo audio' exige dos muestras con el reloj de reproducción avanzando al menos 1,5 s, para no dar falsos positivos en el arranque lento del relay. Mantiene todo lo de 3.1.111 y anteriores.",
-  "releaseDate": "2026-12-08",
-  "releasedAt": "2026-12-08T00:00:00Z"
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.113/com.webosflux.xuptertv.fidelity_3.1.113_all.ipk",
+  "sha256": "3634efa81a6472531a4387bbe1201446f53e116ef1d8bf6f2d49f9fbaa336874",
+  "changelog": "v3.1.113: (1) El catálogo ya no cae en MovieZone antes de tiempo: el respaldo espera 15 s (antes 6 s) y, si el portal todavía está activando la sesión, se reprograma, así el portal siempre tiene una oportunidad real y MovieZone queda como último recurso. (2) El reporte de soporte informa de dónde salió el catálogo (portal XuperTV o respaldo MovieZone) con la cantidad de títulos. Incluye todo lo de 3.1.112: Modo Fluido elegido a mano ya no se desactiva solo.",
+  "releaseDate": "2026-12-09",
+  "releasedAt": "2026-12-09T00:00:00Z"
 }

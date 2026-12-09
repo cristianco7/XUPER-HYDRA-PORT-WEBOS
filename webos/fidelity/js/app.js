@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.112";
+  var APP_VERSION = "3.1.113";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -158,6 +158,10 @@
   var v = { loading: !1, source: "demo", error: null },
     f = { refreshing: !1, lastSync: 0, roots: 0, error: null },
     h = ["featured", "movies", "series", "anime", "kids", "free"];
+  /* v3.1.113 — Origen del catálogo que se está mostrando. El portal y el
+     respaldo MovieZone se veían idénticos en pantalla y no había forma de
+     saber por qué aparecía MovieZone; ahora se informa en el reporte. */
+  var xCatalogOrigin = { at: 0, total: 0, moviezone: 0 };
   function m(e) {
     if ("[object Array]" === Object.prototype.toString.call(e)) return e;
     if (!e) return [];
@@ -359,6 +363,9 @@
       seasons: e.seasons || [],
       moreAudio: void 0 !== e.moreAudio ? e.moreAudio : 0,
       moreSubtitle: void 0 !== e.moreSubtitle ? e.moreSubtitle : 0,
+      /* v3.1.113 — Conserva el origen del título ("moviezone" en el respaldo)
+         para poder informarlo en el reporte de soporte. */
+      source: S(e.source, ""),
       _portal:
         !0 === e.portal ||
         !0 === e._portal ||
@@ -831,6 +838,21 @@
     for (var r = 0; r < h.length; r++)
       for (var o = e[h[r]] || [], s = 0; s < o.length; s++)
         ((o[s].portal = !0), n(o[s]));
+    /* v3.1.113 — Registra de dónde salió el catálogo mostrado. */
+    var coTotal = 0,
+      coMz = 0;
+    for (var cr = 0; cr < h.length; cr++) {
+      var cl = e[h[cr]] || [];
+      for (var ci = 0; ci < cl.length; ci++) {
+        coTotal++;
+        "moviezone" === cl[ci].source && coMz++;
+      }
+    }
+    if (coTotal) {
+      ((xCatalogOrigin.at = Date.now()),
+        (xCatalogOrigin.total = coTotal),
+        (xCatalogOrigin.moviezone = coMz));
+    }
     if (a.length) {
       for (var l = [], d = 0; d < a.length; d++) {
         var c = t[a[d]];
@@ -999,6 +1021,20 @@
       retry.addEventListener("click", retry._activate);
       retry._catalogWired = !0;
     }
+  }
+  /* v3.1.113 — Describe en el reporte de soporte de dónde salió el catálogo
+     que el espectador está viendo. */
+  function catalogOriginText() {
+    var o = xCatalogOrigin;
+    if (!o || !o.total) return "sin datos en esta sesión";
+    return (
+      (o.moviezone
+        ? "respaldo MovieZone (" + o.moviezone + " de " + o.total + " títulos)"
+        : "portal XuperTV (" + o.total + " títulos)") +
+      " | actualizado hace " +
+      Math.max(0, Math.round((Date.now() - (o.at || 0)) / 1e3)) +
+      " s"
+    );
   }
   function H(e, t) {
     var a = e && e._seriesGroup ? e.id : null,
@@ -8972,6 +9008,7 @@
                     t.push("Sesión: " + Ya(i.session)),
                     t.push("TV en vivo: " + Ya(i.live)),
                     t.push("Películas/series: " + Ya(i.vod)),
+                    t.push("Catálogo: " + catalogOriginText()),
                     t.push(
                       "Reproductor: " +
                       (X.playerMode || "sin reproducción") +
