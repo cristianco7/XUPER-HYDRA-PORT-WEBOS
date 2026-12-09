@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.111";
+  var APP_VERSION = "3.1.112";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13058,16 +13058,23 @@
      expone getVideoPlaybackQuality(). Devuelve -1 si la TV no lo informa. */
   function xDecodedFrames() {
     if (!xe) return -1;
+    /* v3.1.112 — Se consultan AMBOS contadores y se devuelve el mayor. En
+       varias TVs webOS 4+ `webkitDecodedFrameCount` existe pero se queda en 0
+       aunque la imagen se decodifique bien; leerlo primero hacía que el
+       vigilante diera el Modo Fluido por muerto y lo apagara solo. Con el
+       máximo, un contador roto no oculta al que sí informa cuadros. */
+    var a = -1,
+      b = -1;
     try {
       if ("number" === typeof xe.webkitDecodedFrameCount)
-        return xe.webkitDecodedFrameCount;
+        a = xe.webkitDecodedFrameCount;
       if (xe.getVideoPlaybackQuality) {
         var q = xe.getVideoPlaybackQuality();
         if (q && "number" === typeof q.totalVideoFrames)
-          return q.totalVideoFrames;
+          b = q.totalVideoFrames;
       }
     } catch (e) { }
-    return -1;
+    return a > b ? a : b;
   }
   function xDroppedFrames() {
     if (!xe) return -1;
@@ -13448,9 +13455,14 @@
                     "[relay] Watchdog: Modo Fluido no arrancó en 15 s, volviendo a Modo Normal..."
                   ),
                     (xr = !0),
-                    xMarkSmoothAutoFailed(),
+                    /* v3.1.112 — Si el espectador eligió Modo Fluido a mano,
+                       esta caída es SOLO para esta reproducción: no se guarda
+                       Normal ni se bloquea el automático. Su elección queda
+                       guardada y el próximo arranque vuelve a intentarlo. */
+                    "manual" !== xSmoothReason && xMarkSmoothAutoFailed(),
                     (X.streamMode = "normal"),
-                    xRememberTitleMode(X.playerItem, !1),
+                    "manual" !== xSmoothReason &&
+                      xRememberTitleMode(X.playerItem, !1),
                     /* No rebotar Normal → Fluido para este título: ya se
                        comprobó que el relay no arranca aquí. La clave debe ser
                        la misma que usa el rescate de "Normal sin imagen", o el
@@ -13458,7 +13470,11 @@
                     (wn =
                       (Ln(X.playerItem) || Sn(X.playerItem) || "") +
                       "|no_video"),
-                    jr("Modo Fluido no respondió, usando Modo Normal…"),
+                    jr(
+                      "manual" === xSmoothReason
+                        ? "Modo Fluido no respondió; volviendo a Normal (tu elección queda guardada)."
+                        : "Modo Fluido no respondió, usando Modo Normal…"
+                    ),
                     sr()));
               }, 15e3)));
           })(e));
@@ -13839,13 +13855,28 @@
                       ((xvNoVideoKey = nvKey),
                         (xvNoVideoTry = 0),
                         (X.forceAvc = !1),
-                        (X.relayTs = !1));
+                        (X.relayTs = !1),
+                        (X.__xvNoVideoClock = void 0));
                     var nvNow = Date.now();
-                    if (nvNow > (X.__xvNoVideoAt || 0) + 6e3) {
+                    var nvClock = xe.currentTime || 0;
+                    /* v3.1.112 — No se declara "sin imagen" con una sola
+                       muestra: primero se anota el reloj y sólo se actúa si,
+                       tras 6 s, el tiempo de reproducción avanzó al menos
+                       1,5 s (el audio avanza de verdad). Así el arranque lento
+                       del relay no expulsa al espectador de Modo Fluido. */
+                    if (void 0 === X.__xvNoVideoClock) {
+                      X.__xvNoVideoClock = nvClock;
                       X.__xvNoVideoAt = nvNow;
+                    } else if (
+                      nvNow > (X.__xvNoVideoAt || 0) + 6e3 &&
+                      nvClock > X.__xvNoVideoClock + 1.5
+                    ) {
+                      X.__xvNoVideoAt = nvNow;
+                      X.__xvNoVideoClock = nvClock;
                       if (0 === xvNoVideoTry && xIsLegacyTv()) {
                         xvNoVideoTry = 1;
                         X.forceAvc = !0;
+                        X.__xvNoVideoClock = void 0;
                         console.warn(
                           "[xuper-vod] Modo Fluido solo audio; reintentando en H.264"
                         );
@@ -13856,6 +13887,7 @@
                       if (xvNoVideoTry < 2) {
                         xvNoVideoTry = 2;
                         X.relayTs = !0;
+                        X.__xvNoVideoClock = void 0;
                         console.warn(
                           "[xuper-vod] Modo Fluido solo audio; reintentando en MPEG-TS"
                         );
@@ -13868,10 +13900,19 @@
                       X.relayTs = !1;
                       X.streamMode = "normal";
                       xr = !0;
-                      xMarkSmoothAutoFailed();
-                      xRememberTitleMode(X.playerItem, !1);
+                      /* v3.1.112 — Elección manual: se cae a Normal sólo para
+                         esta reproducción. No se guarda Normal ni se bloquea
+                         el automático, así la preferencia del espectador
+                         sigue guardada para el próximo arranque. */
+                      "manual" !== xSmoothReason && xMarkSmoothAutoFailed();
+                      "manual" !== xSmoothReason &&
+                        xRememberTitleMode(X.playerItem, !1);
                       Lr();
-                      jr("Modo Fluido no mostró imagen; usando Modo Normal…");
+                      jr(
+                        "manual" === xSmoothReason
+                          ? "Modo Fluido no dio imagen; volviendo a Normal (tu elección queda guardada)."
+                          : "Modo Fluido no mostró imagen; usando Modo Normal…"
+                      );
                       sr();
                       return;
                     }
