@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.113";
+  var APP_VERSION = "3.1.114";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -1206,6 +1206,12 @@
         group: "Aplicación",
       },
       {
+        id: "donations",
+        label: "Donaciones",
+        desc: "Apoyá el proyecto (Binance, PayPal, Bre-B)",
+        group: "Aplicación",
+      },
+      {
         id: "playback",
         label: "Configuración global",
         desc: "Subtítulos y preferencias",
@@ -1265,6 +1271,8 @@
         '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><path d="M16 14v8M16 10h.1"/></svg>',
       telegram:
         '<svg viewBox="0 0 32 32"><path d="M27 6L3 15l7 2.5L22 9l-9 10.5L13 27l4-5 6 3z"/></svg>',
+      donations:
+        '<svg viewBox="0 0 32 32"><path d="M16 27S4 20.5 4 12.8A6.8 6.8 0 0 1 16 8a6.8 6.8 0 0 1 12 4.8C28 20.5 16 27 16 27z"/></svg>',
     },
     X = {
       screen: "welcome",
@@ -2847,9 +2855,9 @@
       var r = t("screen-home");
       r && r.classList.add("is-rail-open");
     } catch (e) { }
-    /* Aviso de bienvenida con el canal oficial de Telegram: una sola vez por
-       televisor, cuando la app ya está en Home. */
-    setTimeout(maybeShowTelegramNotice, 1800);
+    /* Avisos de bienvenida: canal oficial de Telegram y donaciones
+       voluntarias, una sola vez por televisor, cuando la app ya está en Home. */
+    setTimeout(scheduleStartNotices, 1800);
   }
   function baseSeriesTitle(t) {
     if (!t) return "";
@@ -4975,7 +4983,10 @@
       fallbackFocus: function () {
         return X.focus || firstFocusable();
       },
-      onClose: telegramMarkSeen,
+      onClose: function () {
+        telegramMarkSeen();
+        setTimeout(maybeShowDonationsNotice, 600);
+      },
     });
   }
   function maybeShowTelegramNotice() {
@@ -4992,6 +5003,71 @@
     }
     openTelegramDialog();
   }
+  /* Aviso de donaciones voluntarias: una sola vez por televisor y accesible
+     siempre desde Ajustes. Va después del aviso de Telegram para no apilar
+     dos modales al mismo tiempo. */
+  var DONATIONS_SEEN_KEY = "xuper_donations_notice_v1",
+    donationsNoticeTries = 0;
+  function donationsIsSeen() {
+    try {
+      return !!localStorage.getItem(DONATIONS_SEEN_KEY);
+    } catch (e) {
+      return false;
+    }
+  }
+  function donationsMarkSeen() {
+    try {
+      localStorage.setItem(DONATIONS_SEEN_KEY, "1");
+    } catch (e) { }
+  }
+  function openDonationsDialog() {
+    var el = t("dialog-donaciones");
+    if (!el || !window.DialogManager) return;
+    if (window.DialogManager.isOpen("donationsDialog")) return;
+    /* Un televisor no puede abrir el enlace de pago: el QR es el camino real.
+       La X va primero en el orden de foco para que un simple OK cierre el
+       aviso aunque el botón grande quede fuera de vista. */
+    var closeBtn = el.querySelector("#don-btn-close"),
+      xBtn = el.querySelector("#don-btn-x"),
+      closeDialog = function () {
+        window.DialogManager.close("donationsDialog");
+      };
+    if (closeBtn) {
+      closeBtn._activate = closeDialog;
+      closeBtn.onclick = closeDialog;
+    }
+    if (xBtn) {
+      xBtn._activate = closeDialog;
+      xBtn.onclick = closeDialog;
+    }
+    window.DialogManager.open("donationsDialog", el, {
+      returnFocus: X.focus,
+      initialFocus: xBtn || closeBtn,
+      fallbackFocus: function () {
+        return X.focus || firstFocusable();
+      },
+      onClose: donationsMarkSeen,
+    });
+  }
+  function maybeShowDonationsNotice() {
+    if (donationsIsSeen()) return;
+    if ("home" !== X.screen) return;
+    if (window.DialogManager && window.DialogManager.isOpen()) {
+      if (donationsNoticeTries < 3) {
+        donationsNoticeTries++;
+        setTimeout(maybeShowDonationsNotice, 6000);
+      }
+      return;
+    }
+    openDonationsDialog();
+  }
+  function scheduleStartNotices() {
+    /* Primero el canal oficial; recién al cerrarlo se ofrece el aviso de
+       donaciones. Si Telegram ya se vio, las donaciones salen directo. */
+    if (telegramIsSeen()) maybeShowDonationsNotice();
+    else maybeShowTelegramNotice();
+  }
+
   var ta = [
     "https://raw.githubusercontent.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/main/version.json",
     "https://raw.githubusercontent.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/feature/catalog-webos-compat/version.json",
@@ -8409,6 +8485,10 @@
                lateral, así el enlace queda a mano cuando lo necesiten. */
             if ("telegram" === j[e].id) {
               openTelegramDialog();
+              return;
+            }
+            if ("donations" === j[e].id) {
+              openDonationsDialog();
               return;
             }
             Ua(e, !0);
