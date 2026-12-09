@@ -1,10 +1,10 @@
 {
-  "version": "3.1.114",
+  "version": "3.1.115",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.114/com.webosflux.xuptertv.fidelity_3.1.114_all.ipk",
-  "sha256": "70f843db7df8bc3db31b364c559c10e16facf032d0658d41b07f1c2287af6e8b",
-  "changelog": "v3.1.114: (1) Nuevo aviso de donaciones voluntarias al inicio (Binance, PayPal y Bre-B con sus códigos QR), una sola vez por televisor y siempre disponible en Ajustes > Donaciones; se muestra después del aviso de Telegram y nunca apilado. (2) Corregido el QR de Telegram de Ayuda y Feedback y Compartir APP: el anterior apuntaba a un enlace interno que no permitía unirse; ahora usa el enlace de invitación vigente. Incluye todo lo de 3.1.113: el catálogo ya no cae en MovieZone antes de tiempo.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.115/com.webosflux.xuptertv.fidelity_3.1.115_all.ipk",
+  "sha256": "cb63470054a49e4b7d65ae4f04b37024e2a301b177709223c32d30386d7481dd",
+  "changelog": "v3.1.115: (1) Modo Fluido ya no vuelve solo a Normal a los pocos segundos: antes de rendirse reintenta el mismo relay en MPEG-TS (el formato que el televisor decodifica de forma nativa) y ya no abandona el modo por un contador de cuadros roto que informaba 0 aunque la imagen se viera. Diagnostico > Ver Modo Fluido muestra el motivo exacto y las medidas de la ultima salida. (2) Caratulas: cuando la imagen directa falla (DNS del operador con NXDOMAIN o datos envenenados), la app la recarga por el proxy local del servicio, que resuelve por DoH; nunca interrumpe la reproduccion. Incluye todo lo de 3.1.114: aviso de donaciones y QR de Telegram corregido.",
   "releaseDate": "2026-12-09",
   "releasedAt": "2026-12-09T00:00:00Z"
 }
