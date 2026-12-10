@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.116";
+  var APP_VERSION = "3.1.117";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -10618,6 +10618,7 @@
     xRememberTitleMode(item, smooth);
     smoothFallbackKey = "";
     smoothTsRetryKey = "";
+    smoothSeekRetryKey = "";
     X.relayTs = !1;
     xrKey = "";
     xr = !1;
@@ -12121,9 +12122,12 @@
     if (xe) {
       var e = br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
         t = X.playerItem;
+      /* v3.1.117 — Marca que esta reapertura es en una posición buscada. */
+      xSmoothSeekRestart = e > 3 ? Date.now() : 0;
       (zr(),
         jr("Cambiando reproductor…"),
         Qr(t, function (t) {
+          xSmoothSeekRestart = 0;
           if (t) {
             if (-1 !== t.indexOf(":8787/s/")) {
               var a = xRelayUrl(t, e, Xi ? "a=" + Xi : "");
@@ -13179,7 +13183,19 @@
     /* v3.1.115 — Título para el que ya se reintentó Modo Fluido en MPEG-TS
        tras un error del fMP4. Evita reintentos en bucle, pero permite caer a
        Normal si el TS también falla. */
-    smoothTsRetryKey = "";
+    smoothTsRetryKey = "",
+    /* v3.1.117 — Título+posición para el que ya se reintentó el relay tras un
+       seek que no arrancó en el tiempo. En TVs legacy (webOS 1/2/3) Modo
+       Normal NO puede saltar dentro de un MPEG-TS progresivo: caer a Normal
+       ahí reiniciaba la película desde 0 (reportado en webOS 2.2.3 al
+       adelantar y al continuar una película empezada). Se reintenta el relay
+       una sola vez en la MISMA posición antes de rendirse. */
+    smoothSeekRetryKey = "";
+  /* v3.1.117 — Momento en que sr() reabre el relay en una posición (>3 s).
+     Mientras esté activo, Qr() no aplica el atajo legacy "H.264 720p → Modo
+     Normal": ese atajo reiniciaba en 0 el seek y la reanudación porque el
+     reproductor nativo legacy no puede saltar dentro del MPEG-TS. */
+  var xSmoothSeekRestart = 0;
   /* Rescate cuando Modo Fluido entrega AUDIO SIN IMAGEN (reportado en varias
      TVs, sobre todo webOS 3.x: se escucha pero la pantalla queda negra). Se
      reintenta por pasos: 0 pedir H.264, 1 pedir MPEG-TS, 2 rendirse a Normal. */
@@ -13665,50 +13681,85 @@
               (X.forceAvc = !1),
               (X.relayTs = !1),
               (smoothTsRetryKey = ""),
+              (smoothSeekRetryKey = ""),
               (xvNoVideoTry = 0));
+            /* v3.1.117 — Un seek reinicia el relay con ?start= y ffmpeg
+               tarda bastante más que un arranque limpio (input seek + CDN
+               lento). El presupuesto real del relay es de 28 s, así que dar
+               15 s al arranque de un seek garantizaba la caída a Normal. */
+            var wdMs = Cr > 0 ? 3e4 : 15e3,
+              wdSeek = Cr > 0 ? Cr : 0;
             (Lr(),
               kr(e) &&
               (Sr = setTimeout(function () {
-                ((Sr = null),
-                  !xe ||
-                  "player" !== X.screen ||
-                  gr !== e ||
-                  xe.readyState >= 2 ||
-                  (console.warn(
-                    "[relay] Watchdog: Modo Fluido no arrancó en 15 s, volviendo a Modo Normal..."
-                  ),
-                    (xr = !0),
-                    (xSmoothExit = {
-                      reason: "timeout_15s",
+                Sr = null;
+                if (!xe || "player" !== X.screen || gr !== e || xe.readyState >= 2)
+                  return;
+                /* En TVs legacy (webOS 1/2/3) Modo Normal no puede saltar
+                   dentro de un MPEG-TS progresivo: bajar ahí reiniciaba la
+                   película desde 0. Se reintenta el relay una sola vez en la
+                   MISMA posición antes de abandonar Modo Fluido. */
+                if (wdSeek > 0 && xIsLegacyTv()) {
+                  var seekKey = wkey + "|" + wdSeek;
+                  if (smoothSeekRetryKey !== seekKey) {
+                    smoothSeekRetryKey = seekKey;
+                    xSmoothExit = {
+                      reason: "timeout_seek_retry",
                       container: X.relayTs ? "ts" : "mp4",
                       width: xe ? xe.videoWidth || 0 : 0,
                       frames: xDecodedFrames(),
                       bytes: xVideoDecodedBytes(),
                       at: Date.now(),
-                    }),
-                    /* v3.1.112 — Si el espectador eligió Modo Fluido a mano,
-                       esta caída es SOLO para esta reproducción: no se guarda
-                       Normal ni se bloquea el automático. Su elección queda
-                       guardada y el próximo arranque vuelve a intentarlo. */
-                    "manual" !== xSmoothReason && xMarkSmoothAutoFailed(),
-                    (X.streamMode = "normal"),
-                    "manual" !== xSmoothReason &&
-                      xRememberTitleMode(X.playerItem, !1),
-                    /* No rebotar Normal → Fluido para este título: ya se
-                       comprobó que el relay no arranca aquí. La clave debe ser
-                       la misma que usa el rescate de "Normal sin imagen", o el
-                       rebote se repetiría en bucle cada 15 s. */
-                    (wn =
-                      (Ln(X.playerItem) || Sn(X.playerItem) || "") +
-                      "|no_video"),
-                    jr(
-                      "manual" === xSmoothReason
-                        ? "Modo Fluido no respondió; volviendo a Normal (tu elección queda guardada)."
-                        : "Modo Fluido no respondió, usando Modo Normal…"
-                    ),
-                    xShowSmoothExitHint(),
-                    sr()));
-              }, 15e3)));
+                    };
+                    console.warn(
+                      "[relay] Watchdog: el seek a " +
+                        wdSeek +
+                        " s no arrancó en " +
+                        wdMs / 1e3 +
+                        " s; reintentando el relay en la misma posición..."
+                    );
+                    jr("Reintentando en la posición pedida…");
+                    sr();
+                    return;
+                  }
+                }
+                (console.warn(
+                  "[relay] Watchdog: Modo Fluido no arrancó en " +
+                    wdMs / 1e3 +
+                    " s, volviendo a Modo Normal..."
+                ),
+                  (xr = !0),
+                  (xSmoothExit = {
+                    reason: wdSeek > 0 ? "timeout_30s_seek" : "timeout_15s",
+                    container: X.relayTs ? "ts" : "mp4",
+                    width: xe ? xe.videoWidth || 0 : 0,
+                    frames: xDecodedFrames(),
+                    bytes: xVideoDecodedBytes(),
+                    at: Date.now(),
+                  }),
+                  /* v3.1.112 — Si el espectador eligió Modo Fluido a mano,
+                     esta caída es SOLO para esta reproducción: no se guarda
+                     Normal ni se bloquea el automático. Su elección queda
+                     guardada y el próximo arranque vuelve a intentarlo. */
+                  "manual" !== xSmoothReason && xMarkSmoothAutoFailed(),
+                  (X.streamMode = "normal"),
+                  "manual" !== xSmoothReason &&
+                  xRememberTitleMode(X.playerItem, !1),
+                  /* No rebotar Normal → Fluido para este título: ya se
+                     comprobó que el relay no arranca aquí. La clave debe ser
+                     la misma que usa el rescate de "Normal sin imagen", o el
+                     rebote se repetiría en bucle cada 15 s. */
+                  (wn =
+                    (Ln(X.playerItem) || Sn(X.playerItem) || "") +
+                    "|no_video"),
+                  jr(
+                    "manual" === xSmoothReason
+                      ? "Modo Fluido no respondió; volviendo a Normal (tu elección queda guardada)."
+                      : "Modo Fluido no respondió, usando Modo Normal…"
+                  ),
+                  xShowSmoothExitHint(),
+                  sr());
+              }, wdMs)));
           })(e));
       } else ((br = ""), (Cr = 0), Lr());
       (jr("Conectando con el vídeo…"), (X.streamError = ""));
@@ -13790,6 +13841,33 @@
               (Ln(sfItem) || Sn(sfItem) || "") +
               "|" +
               String((X.playerEpisode && X.playerEpisode.id) || "");
+          /* v3.1.117 — En TVs legacy un error durante un seek no se resuelve
+             probando el otro contenedor ni Modo Normal: el demuxer nativo no
+             puede saltar dentro del MPEG-TS y la película volvía al minuto 0.
+             Se reabre el relay una vez en la MISMA posición pedida. */
+          if (Cr > 0 && xIsLegacyTv()) {
+            var seekErrKey = sfKey + "|" + Cr;
+            if (smoothSeekRetryKey !== seekErrKey) {
+              smoothSeekRetryKey = seekErrKey;
+              xSmoothExit = {
+                reason: "error_" + t + " (reintento en la posición)",
+                container: X.relayTs ? "ts" : "mp4",
+                width: xe ? xe.videoWidth || 0 : 0,
+                frames: xDecodedFrames(),
+                bytes: xVideoDecodedBytes(),
+                at: Date.now(),
+              };
+              Lr();
+              jr("Reintentando en la posición pedida…");
+              setTimeout(function () {
+                "vod" === X.playerMode &&
+                  X.playerItem === sfItem &&
+                  ("smooth" === X.streamMode || "relay" === X.streamMode) &&
+                  sr();
+              }, 0);
+              return;
+            }
+          }
           if (smoothTsRetryKey !== sfKey) {
             smoothTsRetryKey = sfKey;
             /* v3.1.116 — Reintento SIMÉTRICO de contenedor. Antes sólo se
@@ -14614,6 +14692,12 @@
           "vod" === X.playerMode &&
           "smooth" === X.streamMode &&
           xIsLegacyTv() &&
+          /* v3.1.117 — Sólo en el arranque limpio. Si el relay se está
+             reabriendo en una posición buscada (seek o reanudación), bajar a
+             Modo Normal reiniciaba la película desde 0 porque el demuxer
+             nativo legacy no puede saltar dentro de un MPEG-TS progresivo. */
+          !xSmoothSeekRestart &&
+          !(Number(X.resumePosition) > 3) &&
           !Object.prototype.hasOwnProperty.call(Cn, Sn(e)) &&
           /h264|avc/i.test(String(n.codec || n.mime || "")) &&
           !/hevc|265/i.test(String(n.codec || n.mime || ""))
