@@ -25,9 +25,6 @@ function parse(t) {
 function configure(t) {
   return (config = parse(t));
 }
-function enabled() {
-  return !!config;
-}
 function describe() {
   return config
     ? { host: config.host, port: config.port, auth: !!config.auth }
@@ -137,7 +134,6 @@ function agentFor(t, n, r) {
 }
 module.exports = {
   configure: configure,
-  enabled: enabled,
   describe: describe,
   agentFor: agentFor,
   parse: parse,

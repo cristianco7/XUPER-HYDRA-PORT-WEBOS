@@ -352,9 +352,6 @@ function probe(e, n, r) {
     i(e);
   }
 }
-function setMode(e) {
-  return (mode = "doh" === e || "system" === e ? e : "auto");
-}
 function clearCache(e) {
   e ? delete cache[e] : ((cache = {}), (dialIndex = {}));
 }
@@ -377,7 +374,6 @@ module.exports = {
   probe: probe,
   systemLookup: systemLookup,
   queryDoh: queryDoh,
-  setMode: setMode,
   mode: function () {
     return mode;
   },

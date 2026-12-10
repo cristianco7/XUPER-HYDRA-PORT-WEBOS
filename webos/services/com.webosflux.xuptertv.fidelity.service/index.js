@@ -84,10 +84,6 @@ function safeValue(e, r) {
     return r;
   }
 }
-function legacyPlayerNode() {
-  var e = /^v(\d+)\./.exec(String(process.version || ""));
-  return !!(e && parseInt(e[1], 10) < 4);
-}
 function needModule(e, r, a) {
   return (
     !!r ||

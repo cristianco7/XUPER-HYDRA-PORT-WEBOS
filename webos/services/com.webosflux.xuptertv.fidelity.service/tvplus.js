@@ -325,24 +325,7 @@ function resolve(canalCode, cb, opts) {
   tryPrefix(0);
 }
 
-function diag() {
-  var out = [],
-    k,
-    c;
-  for (k in cache)
-    if (Object.prototype.hasOwnProperty.call(cache, k)) {
-      c = cache[k];
-      out.push({
-        code: k,
-        url: String(c.url || "").slice(0, 60),
-        leftMs: Math.max(0, c.expiresAt - now())
-      });
-    }
-  return { cached: out, lastError: lastError };
-}
-
 module.exports = {
   resolve: resolve,
-  channels: CHANNELS,
-  diag: diag
+  channels: CHANNELS
 };
