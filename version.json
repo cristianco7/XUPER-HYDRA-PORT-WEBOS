@@ -1,10 +1,10 @@
 {
-  "version": "3.1.117",
+  "version": "3.1.118",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.117/com.webosflux.xuptertv.fidelity_3.1.117_all.ipk",
-  "sha256": "79ee864c2be86b5f241e0d675c453f143f3eef9e2e1e17655f50d6b5a2a3b529",
-  "changelog": "v3.1.117: (1) Adelantar o retroceder una pelicula en Modo Fluido en televisores webOS 1, 2 y 3 ya no reinicia la reproduccion desde el minuto 0. Antes, si el relay tardaba mas de 15 segundos en arrancar en la posicion pedida, la app volvia sola a Modo Normal, y el reproductor nativo de esas TVs no puede saltar dentro de un MPEG-TS progresivo: la pelicula volvia al principio. (2) El mismo arreglo cubre el boton Continuar de una pelicula ya empezada. (3) El vigilante de arranque ahora da 30 segundos cuando la reproduccion se reabre en una posicion buscada, y en esas TVs reintenta el relay en la misma posicion una vez en lugar de cambiar de modo. (4) El atajo de webOS legacy que ponia Modo Normal a peliculas H.264 de 720p ya no se aplica al adelantar ni al reanudar, solo en el arranque limpio. Incluye todo lo de 3.1.116: arranque en MPEG-TS en webOS 4+, reintento simetrico de contenedor y motivo de salida visible.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.118/com.webosflux.xuptertv.fidelity_3.1.118_all.ipk",
+  "sha256": "6bb1901ea79acbeb417ba9e837d733d8c1bcd733a186b4ce5ca46b81704a591a",
+  "changelog": "v3.1.118: Limpieza interna, sin cambios de comportamiento. Se eliminaron funciones y variables que ya no se usaban: una segunda declaracion de la funcion de salto que nunca llegaba a ejecutarse (la activa es la que reabre el relay), los controles de latencia de TV en vivo que quedaron como funciones vacias cuando se prohibio forzar la posicion en directo, y helpers huerfanos del catalogo y del servicio Luna. Tambien se quitaron exports que nadie llamaba. Nada de lo que usa el espectador cambia: TV en vivo, favoritos, carrusel, Modo Fluido y el reproductor siguen igual. Incluye todo lo de 3.1.117: adelantar y continuar en Modo Fluido ya no reinician la pelicula desde 0 en televisores webOS 1, 2 y 3.",
   "releaseDate": "2026-12-10",
   "releasedAt": "2026-12-10T00:00:00Z"
 }
