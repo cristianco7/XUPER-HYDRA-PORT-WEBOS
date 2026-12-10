@@ -1,10 +1,10 @@
 {
-  "version": "3.1.115",
+  "version": "3.1.116",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.115/com.webosflux.xuptertv.fidelity_3.1.115_all.ipk",
-  "sha256": "cb63470054a49e4b7d65ae4f04b37024e2a301b177709223c32d30386d7481dd",
-  "changelog": "v3.1.115: (1) Modo Fluido ya no vuelve solo a Normal a los pocos segundos: antes de rendirse reintenta el mismo relay en MPEG-TS (el formato que el televisor decodifica de forma nativa) y ya no abandona el modo por un contador de cuadros roto que informaba 0 aunque la imagen se viera. Diagnostico > Ver Modo Fluido muestra el motivo exacto y las medidas de la ultima salida. (2) Caratulas: cuando la imagen directa falla (DNS del operador con NXDOMAIN o datos envenenados), la app la recarga por el proxy local del servicio, que resuelve por DoH; nunca interrumpe la reproduccion. Incluye todo lo de 3.1.114: aviso de donaciones y QR de Telegram corregido.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.116/com.webosflux.xuptertv.fidelity_3.1.116_all.ipk",
+  "sha256": "417832a5f1b66fbb7565470b99eefcf360657ae5f44b7a9553aad2a3c16ded6f",
+  "changelog": "v3.1.116: (1) Modo Fluido ya no vuelve solo a Modo Normal a los pocos segundos en televisores webOS 4 en adelante: el relay ahora arranca directamente en MPEG-TS, el mismo formato que ya usa Modo Normal en esa TV, en lugar de fMP4 con HEVC que el decodificador rechazaba a los 2 o 3 segundos. Las TVs webOS 1, 2 y 3 conservan fMP4 porque su pipeline nativo no demuxa TS crudo. (2) Si el decodificador rechaza el formato elegido, la app reintenta el mismo relay en el otro contenedor antes de rendirse; antes el reintento solo existia en un sentido y no cubria el arranque en TS. (3) Si Modo Fluido se detiene, el motivo queda visible en pantalla con el contenedor, el ancho, los cuadros y los bytes de video decodificados, ademas de seguir en Diagnostico. Incluye todo lo de 3.1.115: reintento de formato, contador de cuadros roto y caratulas por el proxy DoH.",
   "releaseDate": "2026-12-09",
   "releasedAt": "2026-12-09T00:00:00Z"
 }
