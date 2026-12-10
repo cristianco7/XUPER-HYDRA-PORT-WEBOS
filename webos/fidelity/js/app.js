@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.115";
+  var APP_VERSION = "3.1.116";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -10618,6 +10618,7 @@
     xRememberTitleMode(item, smooth);
     smoothFallbackKey = "";
     smoothTsRetryKey = "";
+    X.relayTs = !1;
     xrKey = "";
     xr = !1;
   }
@@ -13205,13 +13206,18 @@
     return base + (base.indexOf("?") >= 0 ? "&" : "?") + params.join("&");
   }
   function _r() {
-    xWebosVersion();
-    /* Modo Fluido usa fMP4 por defecto (igual que XuperMH): el pipeline nativo
-       de webOS 1/2/3 no demuxa de forma fiable el MPEG-TS crudo y dejaba la
-       pantalla en negro. Si en ESTE título el fMP4 entrega solo audio, el
-       vigilante de imagen activa X.relayTs y se reintenta con MPEG-TS. El
-       Modo Normal no pasa por aquí. */
+    var ver = xWebosVersion();
+    /* v3.1.116 — En webOS 4+ el decodificador nativo reproduce MPEG-TS con
+       HEVC sin problema: es exactamente el mismo formato que entrega Modo
+       Normal en esa TV. El fMP4+HEVC, en cambio, se rechaza a los pocos
+       segundos (MEDIA_ERR_DECODE) en varios paneles, y el reintento tardío a
+       TS no llegaba a tiempo. Ahí se arranca directamente en TS.
+       Las TVs webOS 1/2/3 conservan fMP4 (igual que XuperMH): su pipeline
+       nativo no demuxa de forma fiable el MPEG-TS crudo y dejaba la pantalla
+       en negro. Si el contenedor elegido falla, el reintento simétrico prueba
+       el otro antes de volver a Modo Normal. Modo Normal no pasa por aquí. */
     if (X.relayTs) return "ts";
+    if (ver >= 4) return "ts";
     return "mp4";
   }
   /* Cuadros descartados por el decodificador. En webOS 3.x y anteriores el
@@ -13597,6 +13603,35 @@
           }, 9e3)));
     }
   }
+  /* v3.1.116 — Si Modo Fluido se detiene, el motivo queda VISIBLE en pantalla
+     (no sólo en Diagnóstico). Así el espectador puede reportar la causa exacta
+     sin buscar en menús: motivo, contenedor y medidas del último intento. */
+  function xShowSmoothExitHint() {
+    try {
+      if (!xSmoothExit) return;
+      Le || (Le = t("player-mode-hint"));
+      if (!Le) return;
+      var sub =
+        Ka(xSmoothExit.reason) +
+        " · " +
+        (xSmoothExit.container || "-") +
+        " · " +
+        (xSmoothExit.width || 0) +
+        "px · cuadros " +
+        (xSmoothExit.frames < 0 ? "no informa" : xSmoothExit.frames) +
+        " · video " +
+        (xSmoothExit.bytes < 0 ? "no informa" : xSmoothExit.bytes) +
+        " B";
+      (Le.textContent = "",
+        Le.appendChild(e("span", "pmh-title", "Modo Fluido se detuvo")),
+        Le.appendChild(e("span", "pmh-sub", sub)),
+        Le.classList.add("is-active"),
+        Wr && clearTimeout(Wr),
+        (Wr = setTimeout(function () {
+          ((Wr = null), Le && Le.classList.remove("is-active"));
+        }, 15e3)));
+    } catch (err) {}
+  }
   function Gr(e, t) {
     if (xe && e) {
       var a = !!(t = t || {}).nativeHls;
@@ -13671,6 +13706,7 @@
                         ? "Modo Fluido no respondió; volviendo a Normal (tu elección queda guardada)."
                         : "Modo Fluido no respondió, usando Modo Normal…"
                     ),
+                    xShowSmoothExitHint(),
                     sr()));
               }, 15e3)));
           })(e));
@@ -13754,26 +13790,32 @@
               (Ln(sfItem) || Sn(sfItem) || "") +
               "|" +
               String((X.playerEpisode && X.playerEpisode.id) || "");
-          if (!X.relayTs && smoothTsRetryKey !== sfKey) {
+          if (smoothTsRetryKey !== sfKey) {
             smoothTsRetryKey = sfKey;
-            /* v3.1.115 — Antes de abandonar Modo Fluido, probar el MISMO relay
-               en MPEG-TS. En webOS 4/5/6 el decodificador puede rechazar el
-               fMP4+HEVC a los pocos segundos aunque el MPEG-TS nativo (el
-               mismo que usa Modo Normal) se vea perfecto: antes se caía a
-               Normal sin darle esa oportunidad. Una sola vez por título. */
-            X.relayTs = !0;
+            /* v3.1.116 — Reintento SIMÉTRICO de contenedor. Antes sólo se
+               probaba MPEG-TS cuando el primer intento era fMP4, así que en
+               webOS 4+ (donde ahora se arranca en TS) no había reintento
+               posible y el primer error caía directo a Normal. Ahora, ante un
+               error del decodificador, se reabre el MISMO relay en el otro
+               contenedor una sola vez por título antes de abandonar el modo. */
+            var wasTs = !!X.relayTs;
+            X.relayTs = !wasTs;
             X.forceAvc = !1;
             X.__xvNoVideoClock = void 0;
             xSmoothExit = {
-              reason: "error_" + t + " (reintento MPEG-TS)",
-              container: "mp4",
+              reason: "error_" + t + " (reintento contenedor)",
+              container: wasTs ? "ts" : "mp4",
               width: xe ? xe.videoWidth || 0 : 0,
               frames: xDecodedFrames(),
               bytes: xVideoDecodedBytes(),
               at: Date.now(),
             };
             Lr();
-            jr("Probando Modo Fluido en otro formato…");
+            jr(
+              wasTs
+                ? "Probando Modo Fluido en fMP4…"
+                : "Probando Modo Fluido en otro formato…"
+            );
             setTimeout(function () {
               "vod" === X.playerMode &&
                 X.playerItem === sfItem &&
@@ -13798,6 +13840,7 @@
               (X.streamMode = "normal"),
               xRememberTitleMode(sfItem, !1),
               Lr(),
+              xShowSmoothExitHint(),
               jr("Modo Fluido no pudo abrir el vídeo; volviendo a Modo Normal…"),
               void setTimeout(function () {
                 "vod" === X.playerMode &&
@@ -14119,10 +14162,14 @@
                       }
                       if (xvNoVideoTry < 2) {
                         xvNoVideoTry = 2;
-                        X.relayTs = !0;
+                        /* v3.1.116 — Probar el OTRO contenedor. Antes se
+                           forzaba TS, que ya es el contenedor por defecto en
+                           webOS 4+: el reintento repetía la misma fuente. */
+                        X.relayTs = !X.relayTs;
                         X.__xvNoVideoClock = void 0;
                         console.warn(
-                          "[xuper-vod] Modo Fluido solo audio; reintentando en MPEG-TS"
+                          "[xuper-vod] Modo Fluido solo audio; reintentando en " +
+                          (X.relayTs ? "MPEG-TS" : "fMP4")
                         );
                         jr("Probando otro formato de vídeo…");
                         sr();
@@ -14149,6 +14196,7 @@
                       "manual" !== xSmoothReason &&
                         xRememberTitleMode(X.playerItem, !1);
                       Lr();
+                      xShowSmoothExitHint();
                       jr(
                         "manual" === xSmoothReason
                           ? "Modo Fluido no dio imagen; volviendo a Normal (tu elección queda guardada)."
