@@ -867,17 +867,6 @@ function markSeedDead(e) {
       console.log("[magis] semilla marcada como muerta: " + r.slice(0, 16)));
   }
 }
-function seedIsUsable(e) {
-  return (
-    !!(e && trim(e.userId) && trim(e.userToken)) &&
-    !(
-      "number" == typeof e.exp &&
-      e.exp > 0 &&
-      1e3 * e.exp - Date.now() < SEED_MIN_LIFE_MS
-    ) &&
-    !seedIsDead(e)
-  );
-}
 function usableSeeds(includeExpired) {
   for (var e = [], a = [], r = 0; r < seedPool.length; r++) {
     var s = seedPool[r];
@@ -1644,23 +1633,6 @@ function enrichCatalog(root, baseItems, callback) {
     });
   };
   nextSeed();
-}
-function column(e, r, t) {
-  "function" == typeof r && ((t = r), (r = 1));
-  var n = trim(e);
-  if (!n) return t(new Error("columnCode requerido"));
-  ((r = Math.max(1, parseInt(r, 10) || 1)),
-    ensureSession(function (e) {
-      if (e) return t(e);
-      call(
-        "getNextColumns",
-        { columnCode: n, pageNum: r, pageSize: 60, version: "" },
-        function (e, s) {
-          if (e) return t(e);
-          t(null, { root: n, pageNum: r, items: itemsFromTree(s, "") });
-        }
-      );
-    }));
 }
 function search(e, r, t) {
   if ("function" == typeof r) {

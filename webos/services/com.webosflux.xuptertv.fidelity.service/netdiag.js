@@ -100,9 +100,6 @@ function httpsCheck(e, r, t) {
     });
   }
 }
-function first(e) {
-  return e && e.length ? e[0] : "";
-}
 function hasCommon(e, r) {
   if (!e || !r) return !1;
   for (var t = 0; t < e.length; t++) if (-1 !== r.indexOf(e[t])) return !0;

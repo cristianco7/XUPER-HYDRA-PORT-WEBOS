@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.117";
+  var APP_VERSION = "3.1.118";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13,9 +13,6 @@
   }
   function playSvg() {
     return '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M11 6.5l15 9.5-15 9.5z" fill="currentColor"/></svg>';
-  }
-  function plusSvg() {
-    return '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 6v20M6 16h20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
   }
   function searchSvg() {
     return '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="14" cy="14" r="8.5" fill="none" stroke="currentColor" stroke-width="2.8"/><path d="M20.5 20.5L28 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
@@ -46,9 +43,6 @@
     return document.getElementById(e);
   }
   function a(e) {
-    if (e) for (; e.firstChild;) e.removeChild(e.firstChild);
-  }
-  function clearChildren(e) {
     if (e) for (; e.firstChild;) e.removeChild(e.firstChild);
   }
   function i(e, t, a, i, n) {
@@ -2350,19 +2344,6 @@
       );
     };
   }
-  function bindMagicTextInput(e) {
-    if (!e) return;
-    e._activate = function () {
-      rt(e);
-      try {
-        e.focus();
-        e.setSelectionRange && e.setSelectionRange(e.value.length, e.value.length);
-      } catch (t) { }
-    };
-    e.onclick = function () {
-      return (e._activate(), !0);
-    };
-  }
   function ut(e) {
     var t = e.keyCode || e.which,
       a = e.key || "",
@@ -3682,25 +3663,6 @@
         }
       })();
     }, wait);
-  }
-  function St(e) {
-    if ("home" === X.screen) {
-      var t = n(e, ".home-page");
-      return !(!t || !t.classList.contains("is-current"));
-    }
-    if ("search" === X.screen) {
-      var a = n(e, ".search-results"),
-        i = n(e, ".search-hot");
-      return !!(
-        (a && a.classList.contains("is-active")) ||
-        (i && !i.classList.contains("is-hidden"))
-      );
-    }
-    if ("detail" === X.screen) {
-      var r = n(e, "#screen-detail");
-      return !(!r || !r.classList.contains("is-active"));
-    }
-    return !1;
   }
   /* Los rieles muestran hasta 10 tarjetas (MAX_RAIL). El recorte horizontal
      original cargaba solo una pantalla, así que la mitad derecha de la fila
@@ -10247,24 +10209,6 @@
                 }, 900)))
               : Re.classList.remove("is-active")));
   }
-  function li(e) {
-    if (xe) {
-      var t = xe.duration;
-      (isNaN(t) || t <= 0) && (t = 86400);
-      var a = xe.currentTime || 0,
-        i = Math.max(0, Math.min(t, a + e));
-      try {
-        xe.currentTime = i;
-      } catch (e) { }
-      ("live" === X.playerMode &&
-        ((liveGuardUntil = Date.now() + 8e3),
-          (liveGuardLastTime = i),
-          (liveGuardLastWall = Date.now())),
-        oi(i, xe.duration),
-        pi(),
-        si(e > 0 ? "forward" : "backward"));
-    }
-  }
   function di() {
     if (xe)
       if (xe.paused) {
@@ -10804,9 +10748,6 @@
         break;
       }
     return n >= 0 ? n : 0;
-  }
-  function In(e) {
-    return preferredAudioIndex(e);
   }
   function En(e) {
     for (var t = [], a = (e && e.subtitles) || [], i = 0; i < a.length; i++)
@@ -14882,10 +14823,6 @@
     liveStallLastTime = -1,
     liveStallStableSince = 0,
     liveWatchSample = 0,
-    liveGuardLastTime = -1,
-    liveGuardLastWall = 0,
-    liveGuardUntil = 0,
-    liveGuardCooldown = 0,
     liveUserPaused = !1,
     vodUserPaused = !1,
     vodPauseTime = 0,
@@ -14956,17 +14893,7 @@
      en webOS forzar currentTime en un flujo en vivo destruye el demuxer y causa
      MEDIA_ERR_DECODE (err=3). */
   function resetLiveLatencyGuard() {
-    ((liveGuardLastTime = -1),
-      (liveGuardLastWall = 0),
-      (liveWatchSample = 0),
-      (liveUserPaused = !1));
-  }
-  function isLive247Channel() {
-    var ch = F[X.channel];
-    return !!(ch && /24[\s\/-]?7/i.test(String(ch.name || "")));
-  }
-  function liveLatencyGuard(cur) {
-    return;
+    ((liveWatchSample = 0), (liveUserPaused = !1));
   }
   /* Recuperación de TV en vivo ante error del reproductor nativo.
      No hace seek ni toca currentTime: pide un token nuevo al servicio y
