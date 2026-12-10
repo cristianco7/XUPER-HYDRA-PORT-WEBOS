@@ -1,10 +1,10 @@
 {
-  "version": "3.1.118",
+  "version": "3.1.119",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.118/com.webosflux.xuptertv.fidelity_3.1.118_all.ipk",
-  "sha256": "6bb1901ea79acbeb417ba9e837d733d8c1bcd733a186b4ce5ca46b81704a591a",
-  "changelog": "v3.1.118: Limpieza interna, sin cambios de comportamiento. Se eliminaron funciones y variables que ya no se usaban: una segunda declaracion de la funcion de salto que nunca llegaba a ejecutarse (la activa es la que reabre el relay), los controles de latencia de TV en vivo que quedaron como funciones vacias cuando se prohibio forzar la posicion en directo, y helpers huerfanos del catalogo y del servicio Luna. Tambien se quitaron exports que nadie llamaba. Nada de lo que usa el espectador cambia: TV en vivo, favoritos, carrusel, Modo Fluido y el reproductor siguen igual. Incluye todo lo de 3.1.117: adelantar y continuar en Modo Fluido ya no reinician la pelicula desde 0 en televisores webOS 1, 2 y 3.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.119/com.webosflux.xuptertv.fidelity_3.1.119_all.ipk",
+  "sha256": "f36f0f080531f82611f63342a2aa74712d279e69c953efcf4576276f4168c426",
+  "changelog": "v3.1.119: Modo Fluido respeta tu elección. Antes, cuando Modo Normal se veía a tirones y el espectador activaba Modo Fluido a mano, el vigilante anti-pantalla-negra lo devolvía solo a Normal y el problema volvía. Ahora, si Modo Fluido no entrega imagen y fue elegido a mano, la app reabre la conexión una vez en la posición actual y, si tampoco hay imagen, se mantiene en Modo Fluido con un aviso claro: el espectador decide cuándo volver. El cambio automático a Normal queda solo para cuando Modo Fluido lo eligió la propia app. Además, el diagnóstico ahora informa el contenedor real (fMP4 o MPEG-TS) en vez de mostrar siempre 'ts'. Incluye la limpieza interna de 3.1.118 y el arreglo de 3.1.117 para adelantar y continuar en Modo Fluido en webOS 1, 2 y 3.",
   "releaseDate": "2026-12-10",
   "releasedAt": "2026-12-10T00:00:00Z"
 }

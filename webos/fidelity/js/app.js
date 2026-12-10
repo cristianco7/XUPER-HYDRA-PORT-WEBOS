@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.118";
+  var APP_VERSION = "3.1.119";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13623,6 +13623,8 @@
               (X.relayTs = !1),
               (smoothTsRetryKey = ""),
               (smoothSeekRetryKey = ""),
+              (X.__xvManualReopen = !1),
+              (X.__xvManualHint = !1),
               (xvNoVideoTry = 0));
             /* v3.1.117 — Un seek reinicia el relay con ?start= y ffmpeg
                tarda bastante más que un arranque limpio (input seek + CDN
@@ -14151,6 +14153,8 @@
                         (xvNoVideoTry = 0),
                         (X.forceAvc = !1),
                         (X.relayTs = !1),
+                        (X.__xvManualReopen = !1),
+                        (X.__xvManualHint = !1),
                         (X.__xvNoVideoClock = void 0));
                     var nvNow = Date.now();
                     var nvClock = xe.currentTime || 0;
@@ -14195,32 +14199,62 @@
                         return;
                       }
                       xvNoVideoTry = 3;
+                      var nvContainer = X.relayTs ? "ts" : "mp4";
                       X.forceAvc = !1;
-                      X.relayTs = !1;
                       xSmoothExit = {
                         reason: "sin_imagen",
-                        container: "ts",
+                        container: nvContainer,
                         width: xe ? xe.videoWidth || 0 : 0,
                         frames: xDecodedFrames(),
                         bytes: xVideoDecodedBytes(),
                         at: Date.now(),
                       };
+                      /* v3.1.119 — Elección MANUAL: no se abandona Modo
+                         Fluido solo. El espectador lo eligió justamente porque
+                         Modo Normal va a tirones en su TV, así que devolverlo
+                         a Normal reiniciaba el problema que quiso resolver.
+                         Se reabre el relay UNA vez más en la posición actual
+                         (conexión nueva) y, si tampoco hay imagen, se mantiene
+                         el modo con un aviso claro: el espectador decide. */
+                      if ("manual" === xSmoothReason) {
+                        if (!X.__xvManualReopen) {
+                          X.__xvManualReopen = !0;
+                          /* Conexión nueva en el contenedor contrario: los dos
+                             ya se probaron, así que se alterna para cubrir el
+                             caso en que el fallo fue de esa conexión concreta. */
+                          X.relayTs = !X.relayTs;
+                          X.__xvNoVideoClock = void 0;
+                          console.warn(
+                            "[xuper-vod] Modo Fluido sin imagen (elegido a mano); reabriendo el relay en la posición"
+                          );
+                          jr("Reintentando Modo Fluido…");
+                          sr();
+                          return;
+                        }
+                        if (!X.__xvManualHint) {
+                          X.__xvManualHint = !0;
+                          console.warn(
+                            "[relay] Modo Fluido sin imagen tras los reintentos; se mantiene la elección manual"
+                          );
+                          xShowSmoothExitHint();
+                          jr(
+                            "Modo Fluido sigue sin imagen; abrí el menú para volver a Normal."
+                          );
+                        }
+                        return;
+                      }
+                      X.relayTs = !1;
                       X.streamMode = "normal";
                       xr = !0;
-                      /* v3.1.112 — Elección manual: se cae a Normal sólo para
-                         esta reproducción. No se guarda Normal ni se bloquea
-                         el automático, así la preferencia del espectador
-                         sigue guardada para el próximo arranque. */
+                      /* El modo manual ya salió arriba con return: estas
+                         guardas se conservan para que una elección manual no
+                         marque fallo automático ni guarde Normal jamás. */
                       "manual" !== xSmoothReason && xMarkSmoothAutoFailed();
                       "manual" !== xSmoothReason &&
                         xRememberTitleMode(X.playerItem, !1);
                       Lr();
                       xShowSmoothExitHint();
-                      jr(
-                        "manual" === xSmoothReason
-                          ? "Modo Fluido no dio imagen; volviendo a Normal (tu elección queda guardada)."
-                          : "Modo Fluido no mostró imagen; usando Modo Normal…"
-                      );
+                      jr("Modo Fluido no mostró imagen; usando Modo Normal…");
                       sr();
                       return;
                     }
