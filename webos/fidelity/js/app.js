@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.122";
+  var APP_VERSION = "3.1.123";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -6152,7 +6152,10 @@
       var modeText = "live" === X.playerMode
         ? "TV en Vivo (HLS)"
         : ("smooth" === X.streamMode || "relay" === X.streamMode)
-          ? "Modo Fluido (fMP4 Relay 8787)"
+          /* v3.1.123 — El contenedor real del relay, no una etiqueta fija.
+             Antes decía siempre "fMP4 Relay" aunque la app pidiera MPEG-TS,
+             y eso confundía el diagnóstico. */
+          ? "Modo Fluido (" + ("ts" === _r() ? "MPEG-TS" : "fMP4") + " Relay 8787)"
           : "Normal (Proxy Directo)";
 
       var bufSec = 0;
@@ -13645,7 +13648,6 @@
               (smoothTsRetryKey = ""),
               (smoothSeekRetryKey = ""),
               (X.__xvManualQuiet = !1),
-              (X.__xvManualTry = !1),
               (xvNoVideoTry = 0));
             /* v3.1.117 — Un seek reinicia el relay con ?start= y ffmpeg
                tarda bastante más que un arranque limpio (input seek + CDN
@@ -14175,7 +14177,6 @@
                         (X.forceAvc = !1),
                         (X.relayTs = !1),
                         (X.__xvManualQuiet = !1),
-                        (X.__xvManualTry = !1),
                         (X.__xvNoVideoClock = void 0));
                     var nvNow = Date.now();
                     var nvClock = xe.currentTime || 0;
@@ -14193,38 +14194,27 @@
                     ) {
                       X.__xvNoVideoAt = nvNow;
                       X.__xvNoVideoClock = nvClock;
-                      /* v3.1.122 — Elección MANUAL con dos casos que hay que
-                         separar:
-                         (a) TV que no informa contadores: videoWidth > 0,
-                             cuadros y bytes en 0 siempre, imagen perfecta.
-                             Antes se recargaba el stream 3 veces y se mostraba
-                             "Modo Fluido se detuvo" con el modo activo.
-                         (b) audio sin imagen de verdad (55UP8050PSB / webOS 6):
-                             el contenedor elegido no demuxa y solo suena.
-                         Solución única para ambos: UN reintento silencioso en
-                         el contenedor contrario. Si la imagen aparece, era (b)
-                         y queda arreglado; si sigue igual, era (a) y no se
-                         vuelve a tocar ni se avisa nada más. Nunca se cambia
-                         de modo: eso es decisión del espectador. */
+                      /* v3.1.123 — Elección MANUAL: no se toca NADA. En varias
+                         TVs `videoWidth`/`videoHeight` y el buffer son correctos
+                         (1280x720, 29 s, readyState 4) mientras
+                         webkitDecodedFrameCount y webkitVideoDecodedByteCount
+                         siguen en 0 aunque la imagen se vea perfecta. No existe
+                         API en webOS que los distinga de una pista solo-audio,
+                         así que cualquier reacción automática es una apuesta:
+                         en 3.1.122 el reintento de contenedor disparaba sobre
+                         una reproducción sana y la dejaba en "Conectando" con
+                         readyState 0. Regla definitiva: si el modo lo eligió el
+                         espectador, los contadores no deciden nada. Una
+                         pantalla realmente negra se ve, y el espectador vuelve
+                         a Normal desde el menú. La única red de seguridad es el
+                         watchdog de arranque (readyState < 2 en 15 s). */
                       if ("manual" === xSmoothReason) {
                         X.__xvNoVideoAt = nvNow;
                         X.__xvNoVideoClock = nvClock;
-                        if (!X.__xvManualTry) {
-                          X.__xvManualTry = 1;
-                          X.relayTs = !X.relayTs;
-                          X.__xvNoVideoClock = void 0;
-                          console.warn(
-                            "[xuper-vod] Modo Fluido a mano sin imagen; único reintento en " +
-                              (X.relayTs ? "MPEG-TS" : "fMP4")
-                          );
-                          jr("Probando otro formato de vídeo…");
-                          sr();
-                          return;
-                        }
                         if (!X.__xvManualQuiet) {
                           X.__xvManualQuiet = !0;
                           console.warn(
-                            "[xuper-vod] Modo Fluido sin imagen tras el reintento; se mantiene la elección manual sin avisos"
+                            "[xuper-vod] contadores de video en 0 con Modo Fluido elegido a mano; se mantiene la reproduccion sin recargar"
                           );
                         }
                         return;
