@@ -1,10 +1,10 @@
 {
-  "version": "3.1.120",
+  "version": "3.1.121",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.120/com.webosflux.xuptertv.fidelity_3.1.120_all.ipk",
-  "sha256": "3df0e3c828ee7f130b88440eef9946abd3f41e7e6dc61ba0444c46f859021c7c",
-  "changelog": "v3.1.120: Modo Fluido respeta tu elección. Antes, cuando Modo Normal se veía a tirones y el espectador activaba Modo Fluido a mano, el vigilante anti-pantalla-negra lo devolvía solo a Normal y el problema volvía. Ahora, si Modo Fluido no entrega imagen y fue elegido a mano, la app reabre la conexión una vez en la posición actual y, si tampoco hay imagen, se mantiene en Modo Fluido con un aviso claro: el espectador decide cuándo volver. El cambio automático a Normal queda solo para cuando Modo Fluido lo eligió la propia app. Además, se reparó el respaldo MovieZone: el proveedor de video cambió su entrega a un desafío de dos pasos y la app ya lo resuelve completo, así que el respaldo vuelve a entregar películas y series en vez de mostrar 'no se pudo extraer stream compatible'. El diagnóstico del reproductor ahora informa el contenedor real (fMP4 o MPEG-TS). Incluye la limpieza interna de 3.1.118 y el arreglo de 3.1.117 para adelantar y continuar en Modo Fluido en webOS 1, 2 y 3.",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.121/com.webosflux.xuptertv.fidelity_3.1.121_all.ipk",
+  "sha256": "5ed6800b2801f53a7c3c6f2c5bea1b59c44b5a2b132ad75f16786096899ecb1b",
+  "changelog": "v3.1.121: Modo Fluido deja de dar falsas alarmas. En varias TVs los contadores del decodificador informan 0 cuadros y 0 bytes aunque la imagen se vea perfectamente; con Modo Fluido elegido a mano, la app interpretaba eso como pantalla negra, recargaba el stream tres veces y mostraba 'Modo Fluido se detuvo' con el modo activo y la película reproduciéndose. Ahora, si el modo lo eligió el espectador, esos contadores no disparan recargas ni avisos: se sigue reproduciendo sin interrupciones y el espectador decide cuándo volver a Normal. El respaldo automático sigue disponible para cuando Modo Fluido lo eligió la propia app. Incluye v3.1.120: elección manual respetada, respaldo MovieZone reparado (nuevo desafío del proveedor) y diagnóstico con el contenedor real.",
   "releaseDate": "2026-12-10",
   "releasedAt": "2026-12-10T00:00:00Z"
 }
