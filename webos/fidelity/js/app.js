@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.121";
+  var APP_VERSION = "3.1.122";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13624,6 +13624,7 @@
               (smoothTsRetryKey = ""),
               (smoothSeekRetryKey = ""),
               (X.__xvManualQuiet = !1),
+              (X.__xvManualTry = !1),
               (xvNoVideoTry = 0));
             /* v3.1.117 — Un seek reinicia el relay con ?start= y ffmpeg
                tarda bastante más que un arranque limpio (input seek + CDN
@@ -14153,6 +14154,7 @@
                         (X.forceAvc = !1),
                         (X.relayTs = !1),
                         (X.__xvManualQuiet = !1),
+                        (X.__xvManualTry = !1),
                         (X.__xvNoVideoClock = void 0));
                     var nvNow = Date.now();
                     var nvClock = xe.currentTime || 0;
@@ -14170,25 +14172,38 @@
                     ) {
                       X.__xvNoVideoAt = nvNow;
                       X.__xvNoVideoClock = nvClock;
-                      /* v3.1.121 — Elección MANUAL: el espectador decide.
-                         En varias TVs webOS 4/5 `videoWidth` llega desde el
-                         header moov pero webkitDecodedFrameCount y
-                         webkitVideoDecodedByteCount se quedan clavados en 0
-                         aunque la imagen se vea perfectamente. El detector
-                         daba "sin imagen" falso, la app recargaba el stream
-                         tres veces y mostraba "Modo Fluido se detuvo" con el
-                         modo activo y la película reproduciéndose. Si el modo
-                         lo eligió el espectador no se recarga ni se avisa
-                         nada: se sigue reproduciendo. Una pantalla realmente
-                         negra se ve, y el espectador vuelve a Normal desde el
-                         menú cuando quiera. */
+                      /* v3.1.122 — Elección MANUAL con dos casos que hay que
+                         separar:
+                         (a) TV que no informa contadores: videoWidth > 0,
+                             cuadros y bytes en 0 siempre, imagen perfecta.
+                             Antes se recargaba el stream 3 veces y se mostraba
+                             "Modo Fluido se detuvo" con el modo activo.
+                         (b) audio sin imagen de verdad (55UP8050PSB / webOS 6):
+                             el contenedor elegido no demuxa y solo suena.
+                         Solución única para ambos: UN reintento silencioso en
+                         el contenedor contrario. Si la imagen aparece, era (b)
+                         y queda arreglado; si sigue igual, era (a) y no se
+                         vuelve a tocar ni se avisa nada más. Nunca se cambia
+                         de modo: eso es decisión del espectador. */
                       if ("manual" === xSmoothReason) {
                         X.__xvNoVideoAt = nvNow;
                         X.__xvNoVideoClock = nvClock;
+                        if (!X.__xvManualTry) {
+                          X.__xvManualTry = 1;
+                          X.relayTs = !X.relayTs;
+                          X.__xvNoVideoClock = void 0;
+                          console.warn(
+                            "[xuper-vod] Modo Fluido a mano sin imagen; único reintento en " +
+                              (X.relayTs ? "MPEG-TS" : "fMP4")
+                          );
+                          jr("Probando otro formato de vídeo…");
+                          sr();
+                          return;
+                        }
                         if (!X.__xvManualQuiet) {
                           X.__xvManualQuiet = !0;
                           console.warn(
-                            "[xuper-vod] contadores de vídeo en 0 con Modo Fluido elegido a mano; se mantiene el modo sin recargar"
+                            "[xuper-vod] Modo Fluido sin imagen tras el reintento; se mantiene la elección manual sin avisos"
                           );
                         }
                         return;
