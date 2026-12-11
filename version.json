@@ -1,10 +1,10 @@
 {
-  "version": "3.1.121",
+  "version": "3.1.122",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.121/com.webosflux.xuptertv.fidelity_3.1.121_all.ipk",
-  "sha256": "5ed6800b2801f53a7c3c6f2c5bea1b59c44b5a2b132ad75f16786096899ecb1b",
-  "changelog": "v3.1.121: Modo Fluido deja de dar falsas alarmas. En varias TVs los contadores del decodificador informan 0 cuadros y 0 bytes aunque la imagen se vea perfectamente; con Modo Fluido elegido a mano, la app interpretaba eso como pantalla negra, recargaba el stream tres veces y mostraba 'Modo Fluido se detuvo' con el modo activo y la película reproduciéndose. Ahora, si el modo lo eligió el espectador, esos contadores no disparan recargas ni avisos: se sigue reproduciendo sin interrupciones y el espectador decide cuándo volver a Normal. El respaldo automático sigue disponible para cuando Modo Fluido lo eligió la propia app. Incluye v3.1.120: elección manual respetada, respaldo MovieZone reparado (nuevo desafío del proveedor) y diagnóstico con el contenedor real.",
-  "releaseDate": "2026-12-10",
-  "releasedAt": "2026-12-10T00:00:00Z"
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.122/com.webosflux.xuptertv.fidelity_3.1.122_all.ipk",
+  "sha256": "ecca66139c6a92e67bb1367f69b652f485f265303a708f68d9f850880c35e3f9",
+  "changelog": "v3.1.122: audio sin imagen en Modo Fluido en televisores nuevos. La app no lograba leer la version de webOS en equipos con 'webOS.systemInfo' como funcion y sin 'platformVersion', asi que la tomaba como webOS 1/2/3 y elegia el contenedor equivocado: el video solo sonaba. Ahora la version se deduce del motor Chromium que trae la TV, y el diagnostico de Modo Fluido muestra la version detectada y el contenedor previsto. Ademas, con Modo Fluido elegido a mano, si tras 10 s el video solo suena, la app hace un unico reintento silencioso en el contenedor contrario sin cambiar de modo ni mostrar el cartel de 'se detuvo'. Incluye v3.1.121, 3.1.120, 3.1.118 y 3.1.117.",
+  "releaseDate": "2026-12-11",
+  "releasedAt": "2026-12-11T00:00:00Z"
 }
