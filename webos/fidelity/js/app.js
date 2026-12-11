@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.120";
+  var APP_VERSION = "3.1.121";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13623,8 +13623,7 @@
               (X.relayTs = !1),
               (smoothTsRetryKey = ""),
               (smoothSeekRetryKey = ""),
-              (X.__xvManualReopen = !1),
-              (X.__xvManualHint = !1),
+              (X.__xvManualQuiet = !1),
               (xvNoVideoTry = 0));
             /* v3.1.117 — Un seek reinicia el relay con ?start= y ffmpeg
                tarda bastante más que un arranque limpio (input seek + CDN
@@ -14153,8 +14152,7 @@
                         (xvNoVideoTry = 0),
                         (X.forceAvc = !1),
                         (X.relayTs = !1),
-                        (X.__xvManualReopen = !1),
-                        (X.__xvManualHint = !1),
+                        (X.__xvManualQuiet = !1),
                         (X.__xvNoVideoClock = void 0));
                     var nvNow = Date.now();
                     var nvClock = xe.currentTime || 0;
@@ -14172,6 +14170,29 @@
                     ) {
                       X.__xvNoVideoAt = nvNow;
                       X.__xvNoVideoClock = nvClock;
+                      /* v3.1.121 — Elección MANUAL: el espectador decide.
+                         En varias TVs webOS 4/5 `videoWidth` llega desde el
+                         header moov pero webkitDecodedFrameCount y
+                         webkitVideoDecodedByteCount se quedan clavados en 0
+                         aunque la imagen se vea perfectamente. El detector
+                         daba "sin imagen" falso, la app recargaba el stream
+                         tres veces y mostraba "Modo Fluido se detuvo" con el
+                         modo activo y la película reproduciéndose. Si el modo
+                         lo eligió el espectador no se recarga ni se avisa
+                         nada: se sigue reproduciendo. Una pantalla realmente
+                         negra se ve, y el espectador vuelve a Normal desde el
+                         menú cuando quiera. */
+                      if ("manual" === xSmoothReason) {
+                        X.__xvNoVideoAt = nvNow;
+                        X.__xvNoVideoClock = nvClock;
+                        if (!X.__xvManualQuiet) {
+                          X.__xvManualQuiet = !0;
+                          console.warn(
+                            "[xuper-vod] contadores de vídeo en 0 con Modo Fluido elegido a mano; se mantiene el modo sin recargar"
+                          );
+                        }
+                        return;
+                      }
                       if (0 === xvNoVideoTry && xIsLegacyTv()) {
                         xvNoVideoTry = 1;
                         X.forceAvc = !0;
@@ -14209,40 +14230,6 @@
                         bytes: xVideoDecodedBytes(),
                         at: Date.now(),
                       };
-                      /* v3.1.119 — Elección MANUAL: no se abandona Modo
-                         Fluido solo. El espectador lo eligió justamente porque
-                         Modo Normal va a tirones en su TV, así que devolverlo
-                         a Normal reiniciaba el problema que quiso resolver.
-                         Se reabre el relay UNA vez más en la posición actual
-                         (conexión nueva) y, si tampoco hay imagen, se mantiene
-                         el modo con un aviso claro: el espectador decide. */
-                      if ("manual" === xSmoothReason) {
-                        if (!X.__xvManualReopen) {
-                          X.__xvManualReopen = !0;
-                          /* Conexión nueva en el contenedor contrario: los dos
-                             ya se probaron, así que se alterna para cubrir el
-                             caso en que el fallo fue de esa conexión concreta. */
-                          X.relayTs = !X.relayTs;
-                          X.__xvNoVideoClock = void 0;
-                          console.warn(
-                            "[xuper-vod] Modo Fluido sin imagen (elegido a mano); reabriendo el relay en la posición"
-                          );
-                          jr("Reintentando Modo Fluido…");
-                          sr();
-                          return;
-                        }
-                        if (!X.__xvManualHint) {
-                          X.__xvManualHint = !0;
-                          console.warn(
-                            "[relay] Modo Fluido sin imagen tras los reintentos; se mantiene la elección manual"
-                          );
-                          xShowSmoothExitHint();
-                          jr(
-                            "Modo Fluido sigue sin imagen; abrí el menú para volver a Normal."
-                          );
-                        }
-                        return;
-                      }
                       X.relayTs = !1;
                       X.streamMode = "normal";
                       xr = !0;
