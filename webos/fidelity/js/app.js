@@ -8839,6 +8839,15 @@
             var lines = [];
             lines.push("MODO FLUIDO (relay FFmpeg)");
             lines.push("Version: " + APP_VERSION);
+            /* v3.1.122 — Sin la versión detectada y el contenedor previsto no
+               se puede diagnosticar nada de Modo Fluido en TVs nuevas, donde
+               el dato caía en 0 y elegía el contenedor equivocado. */
+            lines.push(
+              "TV: webOS " +
+              (xWebosVersion() || "no informa") +
+              " | contenedor previsto: " +
+              _r()
+            );
             lines.push(
               "Ahora: " +
               (X.playerMode || "sin reproduccion") +
@@ -11974,11 +11983,23 @@
       a && a[1] && (e = a[1]);
     }
     if (!e && navigator && navigator.userAgent) {
-      /Chrome\/38\./i.test(navigator.userAgent)
-        ? (e = "3.0")
-        : /Chrome\/53\./i.test(navigator.userAgent)
-          ? (e = "3.5")
-          : /Chrome\/68\./i.test(navigator.userAgent) && (e = "4.0");
+      var ua = String(navigator.userAgent);
+      if (/Chrome\/38\./i.test(ua)) e = "3.0";
+      else if (/Chrome\/53\./i.test(ua)) e = "3.5";
+      else {
+        /* v3.1.122 — En webOS 6/7 `webOS.systemInfo` es una función (no un
+           objeto con .version) y `PalmSystem.deviceInfo` no siempre trae
+           platformVersion; el UA tampoco escribe "Web0S/6.6". La versión
+           quedaba en 0 y la app trataba la TV como webOS 1/2/3: elegía fMP4
+           (audio sin imagen en paneles que solo demuxan TS) y aplicaba topes
+           de calidad legacy. Se deduce del motor Chromium, que sí viene
+           siempre, tomando el límite inferior de cada rama. */
+        var cm = /Chrome\/(\d+)/i.exec(ua);
+        var cmMajor = cm ? parseInt(cm[1], 10) : 0;
+        if (cmMajor >= 87) e = "7.0";
+        else if (cmMajor >= 79) e = "6.0";
+        else if (cmMajor >= 68) e = "4.0";
+      }
     }
     var i = parseFloat(e);
     return (Tr = isNaN(i) ? 0 : i);
