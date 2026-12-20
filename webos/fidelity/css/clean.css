@@ -6880,3 +6880,11 @@ body.is-focused {
   background-color: #000000 !important;
 }
 
+
+/* Aviso de soporte de la auditoría: reutiliza el diálogo de Telegram sin el QR. */
+#dialog-soporte .sp-info {
+  margin-left: 0;
+}
+#dialog-soporte .dialog-telegram-box {
+  width: 940px;
+}
