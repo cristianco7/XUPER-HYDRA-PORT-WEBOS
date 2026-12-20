@@ -1,17 +1,21 @@
-/* Observador ES5. Nunca conserva mensajes, URLs ni payloads de Luna.
-   Además de registrar, clasifica la gravedad y avisa a soporte:
-   - graves/crash: se envían solos al Telegram de soporte (con límite de frecuencia
-     y desactivables en Ajustes → Auditoría);
+/* Observador ES5. No guarda mensajes, URLs ni payloads de Luna en su registro.
+   Clasifica la gravedad y avisa a soporte sin duplicar lo que ya hace la app:
+   - errores JS/promesas: la app los captura una sola vez (xNoteError) y los
+     comunica con XuperAudit.error(); aquí solo se cuentan;
+   - graves/crash: se envían solos al Telegram de soporte (límite de frecuencia,
+     un mismo tipo como mucho cada 6 h, desactivable en Ajustes → Auditoría);
    - fallos de reproducción y de catálogo: aviso al instante y, al salir del
-     reproductor, un modal "Aceptar y enviar" / "Ahora no".
+     reproductor, un modal "Aceptar y enviar" / "Ahora no";
+   - envío manual: uno solo, Diagnóstico → "Enviar reporte", que incluye
+     digest() de esta auditoría.
    El envío real lo hace la app por el método Luna sendReport (hooks.send). */
 (function (w) {
   "use strict";
   var key = "xuper.audit.v1", autoKey = "xuper.audit.auto.v1",
     sentKey = "xuper.audit.sent.v1", outKey = "xuper.audit.outbox.v1",
     noticeKey = "xuper.audit.notice.v1",
-    rows = [], timer = 0, volatileOnly = false,
-    profile = {}, version = "", video, read, start = 0, played = false,
+    rows = [], timer = 0, volatileOnly = false, ready = false, early = [],
+    profile = {}, version = "", video = null, read = null, start = 0, played = false,
     lastTime = -1, unchanged = 0, zero = 0, exitAt = 0, previous = {},
     active = false, seen = {}, session = [], hooks = {},
     failedAt = 0, failedCode = 0, lastReason = "", retrySeen = 0,
@@ -37,6 +41,7 @@
       "a soporte? No incluye datos personales ni enlaces."
   };
   var ERR_HINT = { 1: "abortado", 2: "red", 3: "decodificación", 4: "formato no soportado" };
+  var HOUR = 3600000, DAY = 86400000, SAME_KIND = 6 * HOUR;
 
   function num(n) {
     return Math.max(0, Math.min(99999999, Math.round(Number(n) || 0)));
@@ -56,14 +61,18 @@
       return Array.isArray(v) ? v : [];
     } catch (ignore) { return []; }
   }
+  function context() {
+    try { return (read && read()) || {}; } catch (ignore) { return {}; }
+  }
   function autoOn() { return get(autoKey) !== "0"; }
   function device(d) {
     if (!d) return;
+    var sw = (w.screen && w.screen.width) || 0, sh = (w.screen && w.screen.height) || 0;
     profile.model = label(d.modelName || profile.model);
     profile.os = label(d.sdkVersion || d.platformVersion || d.version || profile.os);
     profile.firmware = label(d.firmwareVersion || profile.firmware);
     profile.ram = label(d.ddrSize || profile.ram);
-    profile.panel = num(d.screenWidth || screen.width) + "x" + num(d.screenHeight || screen.height);
+    profile.panel = num(d.screenWidth || sw) + "x" + num(d.screenHeight || sh);
   }
   function save() {
     timer = 0;
@@ -96,10 +105,25 @@
     });
     return report;
   }
+  function eventLines(n) {
+    return session.slice(-n).reverse().map(function (r) {
+      return hhmmss(r.at) + " " + r.mode + "/" + r.container + " " + r.kind + " " + r.value;
+    });
+  }
+  function countsLine() {
+    var c = summary().counts, k, parts = [];
+    for (k in c) parts.push(k + "=" + c[k]);
+    return "Resumen: " + (parts.join(" ") || "sin eventos");
+  }
+  /* Mensajes de error de la app ya saneados por ella (Ka): una sola fuente. */
+  function appErrors() {
+    var out = [];
+    try { out = hooks.errors ? hooks.errors() || [] : []; } catch (ignore) {}
+    return out.slice(-5).map(function (m) { return String(m).slice(0, 150); });
+  }
   function report(kind, value, how) {
-    var ctx = {}, lines = [], last = session.slice(-14).reverse(), c = summary().counts, k, parts = [];
-    try { ctx = read ? read() : {}; } catch (ignore) {}
-    lines.push("SOPORTE " + how + (kind === "manual" ? "" : " · " + kind + (value ? " (" + value + ")" : "")));
+    var ctx = context(), lines = [], errs = appErrors();
+    lines.push("SOPORTE " + how + " · " + kind + (value ? " (" + value + ")" : ""));
     lines.push("App " + version + " · servicio " + (profile.service || "?") + " · Node " + (profile.node || "?"));
     lines.push("TV " + profile.model + " · webOS " + profile.os + " · fw " + profile.firmware +
       " · " + profile.panel + " · RAM " + profile.ram);
@@ -114,39 +138,57 @@
         " · readyState " + num(video.readyState) + " · network " + num(video.networkState) +
         (code ? " · error " + code + " (" + (ERR_HINT[code] || "?") + ")" : ""));
     }
+    if (errs.length) {
+      lines.push("", "Errores de la app:");
+      lines = lines.concat(errs);
+    }
     lines.push("", "Últimos eventos:");
-    last.forEach(function (r) {
-      lines.push(hhmmss(r.at) + " " + r.mode + "/" + r.container + " " + r.kind + " " + r.value);
-    });
-    for (k in c) parts.push(k + "=" + c[k]);
-    lines.push("", "Resumen: " + (parts.join(" ") || "sin eventos"));
+    lines = lines.concat(eventLines(14));
+    lines.push("", countsLine());
     return lines.join("\n").slice(0, 3500);
+  }
+  /* Resumen para el reporte de Diagnóstico (que ya trae TV, webOS y errores
+     de la app): solo lo que aporta la auditoría. */
+  function digest() {
+    var lines = ["AUDITORÍA: envío automático " + (autoOn() ? "activado" : "desactivado") +
+      " · " + session.length + " eventos en esta sesión · AVC " + yn(profile.avc) +
+      " · HEVC " + yn(profile.hevc)];
+    lines = lines.concat(eventLines(10).map(function (l) { return "  " + l; }));
+    lines.push("  " + countsLine());
+    return lines.join("\n");
   }
 
   /* ---------- Envío: cola de reintento y límite de frecuencia ---------- */
-  function budget() {
-    var now = Date.now(), sent = list(sentKey).filter(function (t) {
-      return typeof t === "number" && now - t < 86400000;
+  function budget(kind) {
+    var now = Date.now(), sent = list(sentKey).map(function (e) {
+      return typeof e === "number" ? { t: e, k: "" } : e;
+    }).filter(function (e) {
+      return e && typeof e.t === "number" && now - e.t < DAY;
     });
-    var hour = sent.filter(function (t) { return now - t < 3600000; }).length;
-    if (hour >= 3 || sent.length >= 8) return false;
-    sent.push(now);
+    var hour = sent.filter(function (e) { return now - e.t < HOUR; }).length;
+    var same = sent.some(function (e) { return e.k === kind && now - e.t < SAME_KIND; });
+    if (hour >= 3 || sent.length >= 8 || same) return false;
+    sent.push({ t: now, k: kind });
     put(sentKey, JSON.stringify(sent));
     return true;
   }
   function enqueue(text) {
     var q = list(outKey).filter(function (i) {
-      return i && typeof i.text === "string" && Date.now() - i.at < 172800000;
+      return i && typeof i.text === "string" && Date.now() - i.at < 2 * DAY;
     });
     q.push({ at: Date.now(), text: text });
     put(outKey, JSON.stringify(q.slice(-3)));
   }
   function deliver(text, done) {
     if (!hooks.send) { if (done) done(false); return; }
-    hooks.send(text, safe(function (ok) {
+    var finished = false;
+    var finish = safe(function (ok) {
+      if (finished) return;
+      finished = true;
       if (!ok) enqueue(text);
       if (done) done(!!ok);
-    }));
+    });
+    try { hooks.send(text, finish); } catch (ignore) { finish(false); }
   }
   function flush() {
     var q = list(outKey), item;
@@ -155,17 +197,21 @@
     lastFlushAt = Date.now();
     item = q.shift();
     put(outKey, JSON.stringify(q));
-    hooks.send(item.text, safe(function (ok) {
+    var finished = false;
+    var finish = safe(function (ok) {
+      if (finished) return;
+      finished = true;
       flushing = false;
       if (!ok) {
         q = list(outKey);
         q.unshift(item);
         put(outKey, JSON.stringify(q.slice(0, 3)));
       } else if (q.length) setTimeout(safe(flush), 2000);
-    }));
+    });
+    try { hooks.send(item.text, finish); } catch (ignore) { finish(false); }
   }
   function autoSend(kind, value) {
-    if (!autoOn() || !hooks.send || !budget()) return;
+    if (!autoOn() || !hooks.send || !budget(kind)) return;
     deliver(report(kind, value, "AUTO"));
   }
   function queueAsk(kind, value) {
@@ -200,12 +246,12 @@
   function record(kind, value, once) {
     if (once && seen[kind]) return;
     if (once) seen[kind] = true;
-    var ctx = read ? read() : {}, t = Date.now();
+    var ctx = context(), v = video || {};
     rows.push({
-      at: t, version: version, kind: kind, value: num(value),
-      mode: ctx.mode, container: ctx.container,
-      width: num(video.videoWidth), height: num(video.videoHeight),
-      ready: num(video.readyState), network: num(video.networkState)
+      at: Date.now(), version: version, kind: kind, value: num(value),
+      mode: ctx.mode || "app", container: ctx.container || "-",
+      width: num(v.videoWidth), height: num(v.videoHeight),
+      ready: num(v.readyState), network: num(v.networkState)
     });
     if (rows.length > 120) rows.shift();
     session.push(rows[rows.length - 1]);
@@ -213,8 +259,19 @@
     if (!timer) timer = setTimeout(save, 1500);
     triage(kind, value);
   }
+  /* Punto único de entrada de errores JS: lo llama xNoteError de la app.
+     Antes de init() se guardan en espera para no perder fallos del arranque. */
+  function error(tag) {
+    var kind = tag === "promise" ? "promesa" : "javascript";
+    if (!ready) {
+      if (early.length < 10) early.push(kind);
+      return;
+    }
+    record(kind, 0);
+  }
   function sample() {
-    var ctx = read(), n = video.currentTime;
+    if (!video) return;
+    var ctx = context(), n = video.currentTime;
     if (ctx.exit && ctx.exit.at > exitAt) {
       exitAt = ctx.exit.at;
       record(/timeout/.test(ctx.exit.reason) ? "fluido_timeout" : "fluido_salida", ctx.exit.frames);
@@ -256,13 +313,13 @@
       profile.heap = num(w.performance.memory.usedJSHeapSize / 1048576);
   }
   function service(method, err, data, ms) {
-    if (method === "sendReport") return;
-    var d = data || {}, ps = d.proxyStats, k, diff;
+    if (!ready || method === "sendReport") return;
+    var d = data || {}, ps = d.proxyStats, k, diff, text = String(err || d.errorText || "");
     if (err || d.returnValue === false) {
-      var code = String(err || d.errorText || "").match(/portal\d{6}|aaa\d{6}|\b[45]\d\d\b/i);
-      record(/denied|permission/i.test(err) ? "luna_denegado" :
-        /unknown method/i.test(err) ? "luna_metodo" :
-        /tiempo|timeout|no respondi/i.test(err) ? "servicio_timeout" :
+      var code = text.match(/portal\d{6}|aaa\d{6}|\b[45]\d\d\b/i);
+      record(/denied|permission/i.test(text) ? "luna_denegado" :
+        /unknown method/i.test(text) ? "luna_metodo" :
+        /tiempo|timeout|no respondi/i.test(text) ? "servicio_timeout" :
         /home|search|detail|liveChannels|liveCategories/.test(method) ? "catalogo_error" :
         /prewarm|setSession/.test(method) ? "sesion_error" :
         /resolve/.test(method) ? "fuente_error" : "servicio_error",
@@ -299,9 +356,13 @@
       }
     }
   }
-  function init(v, context, h) {
+  function listen(target, name, fn) {
+    try { if (target && target.addEventListener) target.addEventListener(name, fn, false); } catch (ignore) {}
+  }
+  function init(v, ctxFn, h) {
+    if (ready) return;
     version = v;
-    read = context;
+    read = ctxFn;
     hooks = h || {};
     video = document.getElementById("player-video");
     try {
@@ -312,16 +373,16 @@
     } catch (ignore) {}
     device({});
     try { device(JSON.parse(w.PalmSystem.deviceInfo)); } catch (ignore2) {}
-    profile.avc = !!video.canPlayType('video/mp4; codecs="avc1.42E01E"');
-    profile.hevc = !!video.canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"');
-    w.addEventListener("error", safe(function (e) { record("javascript", e.lineno); }), false);
-    w.addEventListener("unhandledrejection", safe(function () { record("promesa"); }), false);
-    w.addEventListener("pagehide", save, false);
-    document.addEventListener("visibilitychange", safe(function () {
+    try {
+      profile.avc = !!(video && video.canPlayType('video/mp4; codecs="avc1.42E01E"'));
+      profile.hevc = !!(video && video.canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"'));
+    } catch (ignore3) {}
+    listen(w, "pagehide", save);
+    listen(document, "visibilitychange", safe(function () {
       unchanged = zero = 0;
       if (document.hidden) save();
-    }), false);
-    video.addEventListener("loadstart", safe(function () {
+    }));
+    listen(video, "loadstart", safe(function () {
       start = Date.now();
       active = true;
       played = false;
@@ -330,29 +391,33 @@
       lastTime = -1;
       failedAt = 0;
       record("inicio");
-    }), false);
-    video.addEventListener("playing", safe(function () {
+    }));
+    listen(video, "playing", safe(function () {
       if (active && !played) record("ms_reproduccion", Date.now() - start);
       played = true;
       failedAt = 0;
       unchanged = 0;
-    }), false);
-    video.addEventListener("waiting", safe(function () {
+    }));
+    listen(video, "waiting", safe(function () {
       if (played && !video.seeking) record("espera", video.readyState);
-    }), false);
-    video.addEventListener("error", safe(function () {
+    }));
+    listen(video, "error", safe(function () {
       active = false;
       failedCode = num(video.error && video.error.code);
       failedAt = Date.now();
       record("video_error", failedCode);
-    }), false);
-    video.addEventListener("emptied", function () { active = false; }, false);
+    }));
+    listen(video, "emptied", function () { active = false; });
     setInterval(safe(sample), 4000);
     setTimeout(safe(flush), 30000);
+    ready = true;
     record("apertura");
+    var pending = early;
+    early = [];
+    pending.forEach(function (kind) { record(kind, 0); });
   }
   function panel(box, make, position) {
-    var page = 0, confirm = "", until = 0, auto, sending = false;
+    var page = 0, confirm = "", until = 0, auto;
     function add(cls, text, x, y, width, height) {
       var el = make("div", cls, text);
       box.appendChild(position(el, x, y, width, height));
@@ -384,7 +449,7 @@
       info.textContent = "Registro local. RS/NS indican estado de vídeo y red. Los tiempos ms_ están en milisegundos. " +
         (autoOn() ? "Los fallos graves se envían solos a soporte (Telegram), sin títulos ni enlaces. " :
           "Envío automático desactivado: solo se envía si tú lo confirmas. ") +
-        "También puedes compartir una foto de esta página.";
+        "Para enviar un reporte completo usa Diagnóstico → Enviar reporte (incluye esta auditoría).";
     }
     function button(title, left, action) {
       var b = add("dg-btn focusable", title, left, 204, 262, 64);
@@ -412,24 +477,12 @@
       auto.textContent = autoLabel();
       draw();
     });
-    button("Enviar a soporte", 1148, function () {
-      if (sending || !hooks.send) {
-        info.textContent = sending ? "Enviando…" : "El envío no está disponible.";
-        return;
-      }
-      if (!ask("send", "Se enviará a soporte (Telegram) la versión, el modelo de TV, webOS, " +
-        "formatos y los eventos recientes. Sin títulos, enlaces ni credenciales.")) return;
-      sending = true;
-      info.textContent = "Enviando…";
-      deliver(report("manual", 0, "MANUAL"), function (ok) {
-        sending = false;
-        info.textContent = ok ? "Reporte enviado a soporte. ¡Gracias!" :
-          "No se pudo enviar ahora; se reintentará solo. Puedes compartir una foto de esta página.";
-      });
-    });
-    box.updateAudit = safe(function () { if (!confirm && !sending) draw(); });
+    box.updateAudit = safe(function () { if (!confirm) draw(); });
     box.refreshAudit = safe(function () { confirm = ""; page = 0; draw(); });
     return box;
   }
-  w.XuperAudit = { init: safe(init), service: safe(service), device: safe(device), panel: panel };
+  w.XuperAudit = {
+    init: safe(init), service: safe(service), device: safe(device),
+    error: safe(error), digest: safe(digest), panel: panel
+  };
 })(window);
