@@ -18,7 +18,7 @@ El registro rota a los 120 eventos. Guarda en localStorage tras 1,5 s y al ocult
 | posible_sin_imagen, descartados | Tres muestras sin ancho o con cero cuadros decodificados. Algunos contadores fallan. El primer valor positivo de cuadros descartados por carga no es una tasa. |
 | fluido_timeout, fluido_salida | Última salida observada de Fluido y cuadros informados. El modo de la fila es el vigente al muestrear y puede haber cambiado. |
 | ms_home, ms_ping, ms_resolve, ms_resolveLive, ms_resolveSmooth | Duración total en ms de la llamada desde la interfaz, incluso si falla. |
-| javascript, promesa, servicio_excepcion, modulos_error | Línea del error global, rechazo sin manejar, incremento de excepciones del servicio y cantidad de módulos fallidos al consultar ping. Los errores capturados internamente pueden no aparecer. |
+| javascript, promesa, servicio_excepcion, modulos_error | Error global o rechazo sin manejar (los captura la app una sola vez en `xNoteError` y los avisa con `XuperAudit.error()`; el valor es 0), incremento de excepciones del servicio y cantidad de módulos fallidos al consultar ping. Los errores capturados internamente pueden no aparecer. |
 | luna_*, servicio_*, catalogo_error, sesion_error, fuente_error, ffmpeg_error | Fallos del bus, servicio, portal, fuentes o ejecutable. Se conserva un código numérico cuando se reconoce. Cero puede significar sin dato. |
 | cdn_*, red_aviso, hls_aviso | Incrementos del proxy desde la muestra anterior, diagnóstico distinto de OK y anomalías del tamaño de ventana. La primera muestra puede incluir actividad previa del servicio. Para secuencias y latencias consultar Diagnóstico → Ver TV en vivo. |
 
@@ -28,7 +28,7 @@ La auditoría clasifica cada evento y decide qué hacer. El envío usa el métod
 
 | Gravedad | Eventos | Qué ocurre |
 |---|---|---|
-| Grave / crash | `servicio_excepcion`, `modulos_error`, `ffmpeg_error`, `luna_denegado`, `luna_metodo`, `servicio_timeout` (2 veces), `javascript` y `promesa` (3 veces) | Se envía solo, una vez por tipo y sesión. |
+| Grave / crash | `servicio_excepcion`, `modulos_error`, `ffmpeg_error`, `luna_denegado`, `luna_metodo`, `servicio_timeout` (2 veces), `javascript` y `promesa` (3 veces) | Se envía solo, una vez por tipo y sesión, y como mucho una vez cada 6 h por tipo aunque se reinicie la app. |
 | Pide confirmación | `reproduccion_fallida`, `catalogo_error` y `sesion_error` (3 veces) | Aviso inmediato en pantalla. Al salir del reproductor se abre un modal con **Aceptar y enviar** y **Ahora no**. Máximo 3 modales por sesión y 5 minutos entre ellos. |
 | Solo registro | Cambios automáticos de modo (`modo_auto_error`, `modo_auto_novideo`, `modo_auto_audio`, `fluido_no_respondio`, `fluido_timeout`, `fluido_salida`), `video_error`, `posible_sin_imagen`, tiempos y el resto | Se guardan y viajan en el resumen de cualquier reporte. |
 
@@ -36,15 +36,28 @@ La auditoría clasifica cada evento y decide qué hacer. El envío usa el métod
 
 El modal no se abre sobre el reproductor para no interferir con sus teclas: el aviso aparece al momento y el modal al volver a la pantalla anterior.
 
-Límites: como máximo 3 envíos automáticos por hora y 8 por día. Si el envío falla se guarda en una cola de hasta 3 reportes y se reintenta cuando el servicio responde. **Ajustes → Auditoría → Envío auto** activa o desactiva los envíos automáticos, y **Enviar a soporte** manda a mano el reporte actual con doble pulsación. La primera vez que se abre la pantalla de inicio se muestra un aviso breve sobre el envío automático.
+Límites: como máximo 3 envíos automáticos por hora, 8 por día y uno por tipo cada 6 h. Si el envío falla (o el servicio no responde) se guarda en una cola de hasta 3 reportes y se reintenta cuando el servicio responde. **Ajustes → Auditoría → Envío auto** activa o desactiva los envíos automáticos. La primera vez que se abre la pantalla de inicio se muestra un aviso breve sobre el envío automático.
 
-Qué viaja: versión de la app y del servicio, Node, modelo de TV, webOS, firmware, panel, RAM, soporte AVC/HEVC, modo y contenedor, códec informado por la fuente, estado del vídeo, los últimos 14 eventos con su hora local y un resumen de conteos. No viajan títulos, nombres de canal, URLs, mensajes de error ni credenciales. El Worker ve la IP de la TV como cualquier servidor. No se garantiza anonimato.
+Envío manual: hay uno solo, **Diagnóstico → Enviar reporte** (el de la app). Ese reporte incluye al final el resumen de la auditoría (`XuperAudit.digest()`: estado del envío automático, últimos 10 eventos y conteos), sin repetir lo que Diagnóstico ya trae.
+
+Qué viaja en los envíos automáticos y confirmados: versión de la app y del servicio, Node, modelo de TV, webOS, firmware, panel, RAM, soporte AVC/HEVC, modo y contenedor, códec informado por la fuente, estado del vídeo, los últimos 5 errores de la app ya saneados por `Ka()` (los mismos que muestra Diagnóstico), los últimos 14 eventos con su hora local y un resumen de conteos. No viajan títulos, nombres de canal ni credenciales; `Ka()` oculta URLs y valores tipo `token=`/`key=`, pero no es un filtro perfecto. El Worker ve la IP de la TV como cualquier servidor. No se garantiza anonimato.
+
+### Sin solapamiento con la app
+
+| Capacidad | Dónde vive (única) | Qué hace la auditoría |
+|---|---|---|
+| Captura de errores JS y promesas | `xNoteError` en `app.js` | Solo los cuenta vía `XuperAudit.error()`; no instala oyentes propios. Los errores anteriores a `init()` quedan en espera y no se pierden. |
+| Mensajes de error | `xClientErrors` en `app.js` | Los toma por `hooks.errors()` al armar un reporte; no guarda copia. |
+| Envío manual | Diagnóstico → Enviar reporte | Aporta `digest()` al texto. |
+| Transporte | Método Luna `sendReport` | Lo reutiliza; ignora sus propias llamadas para no auditarse en bucle. |
+| Datos del equipo | `webOS.deviceInfo` de la app | Recibe el resultado con `XuperAudit.device()`; no hace otra llamada. |
+| Modal | `DialogManager` y estilos `dialog-telegram-*` | Reutiliza ambos (`openSupportDialog`). |
 
 La prueba `node tests/audit-soporte.test.js` simula el reproductor y comprueba estos casos.
 
 ## Receptor propio (opcional, ya no lo usa la app)
 
-Hasta la 3.1.123 la auditoría podía enviar un resumen a un receptor propio (desactivado por defecto). Ahora el envío es el de arriba y `config/audit.js` y `tools/audit_receiver.py` se conservan solo por si se quiere volver a esa opción. La IPK no transmite a ese receptor.
+Hasta la 3.1.123 la auditoría podía enviar un resumen a un receptor propio (desactivado por defecto). Ahora el envío es el de arriba; la IPK ya no carga `config/audit.js` (se eliminó) y `tools/audit_receiver.py` se conserva solo por si se quiere volver a esa opción. La IPK no transmite a ese receptor.
 
 En el servidor del desarrollador ejecutar con Python 3.9+ desde la raíz del proyecto.
 

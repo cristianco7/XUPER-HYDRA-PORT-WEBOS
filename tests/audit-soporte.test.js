@@ -4,8 +4,8 @@
 var fs = require("fs"), path = require("path"), vm = require("vm"), assert = require("assert");
 var SRC = fs.readFileSync(path.join(__dirname, "..", "webos", "fidelity", "js", "audit.js"), "utf8");
 
-function makeEnv() {
-  var now = 1700000000000, store = {}, intervals = [], timeouts = [], handlers = { w: {}, v: {}, d: {} };
+function makeEnv(sharedStore, startAt) {
+  var now = startAt || 1700000000000, store = sharedStore || {}, intervals = [], timeouts = [], handlers = { w: {}, v: {}, d: {} };
   var video = {
     currentTime: 0, paused: false, seeking: false, ended: false, videoWidth: 0, videoHeight: 0,
     readyState: 0, networkState: 0, error: null,
@@ -41,8 +41,8 @@ function makeEnv() {
   };
 }
 
-function setup(ctxOverrides) {
-  var env = makeEnv(), ctx = {
+function setup(ctxOverrides, sharedStore, startAt, beforeInit) {
+  var env = makeEnv(sharedStore, startAt), ctx = {
     screen: "player", visible: true, mode: "normal", container: "-", exit: null, frames: 10, dropped: 0,
     dialog: false, reason: "", error: false, retryAt: 0, codec: "hevc"
   };
@@ -50,9 +50,11 @@ function setup(ctxOverrides) {
   var hooks = {
     send: function (text, cb) { sent.push(text); pend.push(cb); },
     ask: function (msg, accept) { asked.push({ msg: msg, accept: accept }); return true; },
-    toast: function (m) { toasts.push(m); }
+    toast: function (m) { toasts.push(m); },
+    errors: function () { return ["12:00:01 [js] TypeError: x is undefined"]; }
   };
   for (var k in (ctxOverrides || {})) ctx[k] = ctxOverrides[k];
+  if (beforeInit) beforeInit(env);
   env.audit.init("3.1.137", function () { return ctx; }, hooks);
   env.audit.device({ modelName: "OLED55C1", sdkVersion: "6.0", firmwareVersion: "03.20.40", ddrSize: "2G", screenWidth: 3840, screenHeight: 2160 });
   return { env: env, ctx: ctx, sent: sent, asked: asked, toasts: toasts, setSendOk: function (v) { sendOk = v; },
@@ -158,6 +160,73 @@ test("aviso informativo de envío automático: una sola vez, en el inicio", func
   var s = setup({ screen: "home", visible: false });
   s.env.sample(); s.env.sample();
   assert.strictEqual(s.toasts.filter(function (t) { return /envía fallos graves/.test(t); }).length, 1);
+});
+
+test("sin captura duplicada: la auditoría no instala oyentes globales de error", function () {
+  var s = setup();
+  assert.ok(!s.env.handlers.w.error && !s.env.handlers.w.unhandledrejection,
+    "los errores JS llegan solo por XuperAudit.error() desde xNoteError de la app");
+});
+
+test("errores JS de la app: se cuentan y al 3.º se envían con los mensajes que ya guardó la app", function () {
+  var s = setup();
+  s.env.audit.error("js"); s.env.audit.error("js");
+  assert.strictEqual(s.sent.length, 0, "un par de errores aislados no se envían");
+  s.env.audit.error("js");
+  assert.strictEqual(s.sent.length, 1);
+  assert.ok(/SOPORTE AUTO · javascript/.test(s.sent[0]) && /Errores de la app:\n12:00:01 \[js\] TypeError/.test(s.sent[0]), s.sent[0]);
+  s.env.audit.error("promise"); s.env.audit.error("promise"); s.env.audit.error("promise");
+  assert.ok(kinds(s.env).filter(function (k) { return k === "promesa"; }).length === 3);
+});
+
+test("errores ocurridos antes de iniciar la auditoría no se pierden", function () {
+  var s = setup(null, null, null, function (env) {
+    env.audit.error("js"); env.audit.error("promise");
+    env.audit.service("ping", "Denied method call", null, 5);
+  });
+  var k = kinds(s.env);
+  assert.ok(k.indexOf("javascript") >= 0 && k.indexOf("promesa") >= 0, k.join(","));
+  assert.ok(k.indexOf("luna_denegado") < 0, "service() antes de init se ignora sin romper");
+});
+
+test("el mismo tipo de fallo no se envía solo dos veces en 6 h (aunque se reinicie la app)", function () {
+  var store = {}, t0 = 1700000000000;
+  var a = setup(null, store, t0);
+  a.env.audit.service("ping", null, { auditExceptions: 1 }, 5);
+  assert.strictEqual(a.sent.length, 1);
+  var b = setup(null, store, t0 + 2 * 3600000);
+  b.env.audit.service("ping", null, { auditExceptions: 1 }, 5);
+  assert.strictEqual(b.sent.length, 0, "a las 2 h no repite");
+  var c = setup(null, store, t0 + 7 * 3600000);
+  c.env.audit.service("ping", null, { auditExceptions: 1 }, 5);
+  assert.strictEqual(c.sent.length, 1, "pasadas 6 h sí vuelve a enviar");
+});
+
+test("si hooks.send lanza una excepción el reporte queda en cola", function () {
+  var e2 = makeEnv();
+  e2.audit.init("3.1.141", function () { return { mode: "app" }; }, {
+    send: function () { throw new Error("sin servicio"); }
+  });
+  e2.audit.service("ping", null, { auditExceptions: 1 }, 5);
+  assert.strictEqual(JSON.parse(e2.store["xuper.audit.outbox.v1"]).length, 1);
+});
+
+test("digest() para Diagnóstico: solo aporta la auditoría, sin repetir TV ni errores", function () {
+  var s = setup();
+  s.env.handlers.v.loadstart();
+  var d = s.env.audit.digest();
+  assert.ok(/^AUDITORÍA: envío automático activado/.test(d) && /inicio/.test(d) && /Resumen:/.test(d), d);
+  assert.ok(!/OLED55C1|TypeError|https?:/.test(d), d);
+});
+
+test("un solo envío manual: el panel de Auditoría ya no tiene 'Enviar a soporte'", function () {
+  var s = setup(), titles = [];
+  var box = { appendChild: function () {} };
+  s.env.audit.panel(box, function (tag, cls, text) {
+    titles.push(text); return { style: {}, textContent: text };
+  }, function (el) { return el; });
+  assert.ok(titles.indexOf("Enviar a soporte") < 0, titles.join(" | "));
+  assert.ok(titles.indexOf("Envío auto: Sí") >= 0);
 });
 
 var failed = 0;

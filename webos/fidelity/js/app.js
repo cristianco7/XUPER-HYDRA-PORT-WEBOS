@@ -13,6 +13,12 @@
       );
       if (xClientErrors.length > 25) xClientErrors.shift();
     } catch (e) {}
+    /* Punto único de captura: la auditoría solo cuenta lo que llega aquí. */
+    try {
+      window.XuperAudit &&
+        "function" == typeof window.XuperAudit.error &&
+        window.XuperAudit.error(tag);
+    } catch (e) {}
   }
   try {
     window.addEventListener("error", function (ev) {
@@ -9447,6 +9453,15 @@
                     for (var ei = 0; ei < xClientErrors.length; ei++)
                       t.push("  " + Ka(xClientErrors[ei]));
                   }
+                  /* Resumen de la auditoría: el único envío manual a soporte es
+                     este botón, así que el reporte lo incluye. */
+                  try {
+                    var auditDigest =
+                      window.XuperAudit &&
+                      "function" == typeof window.XuperAudit.digest &&
+                      window.XuperAudit.digest();
+                    auditDigest && t.push("", String(auditDigest));
+                  } catch (ex) {}
                   return (
                     t.push(""),
                     t.push(
@@ -16247,7 +16262,14 @@
       } catch (e) { cb(false); }
     },
     toast: function (msg) { try { Yt(msg); } catch (e) { } },
-    ask: openSupportDialog
+    ask: openSupportDialog,
+    /* Mensajes de error que la app ya capturó (xNoteError), saneados con Ka:
+       la auditoría no guarda una segunda copia. */
+    errors: function () {
+      var out = [];
+      for (var i = 0; i < xClientErrors.length; i++) out.push(Ka(xClientErrors[i]));
+      return out;
+    }
   });
   (window.addEventListener("beforeunload", lo),
     window.addEventListener("unload", lo),
