@@ -3,7 +3,8 @@ var Service = require("webos-service"),
   pkg = require("./package.json"),
   fs = require("fs"),
   urlmod = require("url"),
-  loadErrors = {};
+  loadErrors = {},
+  auditExceptions = 0;
 function loadModule(e) {
   try {
     return require(e);
@@ -45,6 +46,7 @@ var service = new Service(pkg.name);
 (updater && updater.init && updater.init(service),
   devmode && devmode.init && devmode.init(),
   process.on("uncaughtException", function (e) {
+    auditExceptions++;
     console.error("[xuper-service] uncaughtException:", (e && e.stack) || e);
   }));
 try {
@@ -356,6 +358,7 @@ function startHttpApi() {
       return Math.round(process.uptime());
     }, 0),
     loadErrors: loadErrors,
+    auditExceptions: auditExceptions,
     portalHosts: safeValue(function () {
       return magis.constants.ROOT_CODES ? "magis" : "none";
     }, "none"),

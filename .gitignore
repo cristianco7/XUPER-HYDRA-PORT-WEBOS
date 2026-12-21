@@ -34,6 +34,8 @@ webos/services/com.webosflux.xuptertv.fidelity.service/.cache/
 
 # Instalador: recuerda la ultima IP/usuario del televisor
 tools/instalar-config.json
+tools/diagnostico-xupertv-tv.txt
+/auditorias-locales/
 
 # OS / editor noise
 Thumbs.db

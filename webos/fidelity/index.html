@@ -412,6 +412,21 @@ if (!Array.prototype.findIndex) {
     </div>
   </div>
 
+  <!-- Modal Dialog: aviso de soporte de la auditoría (Aceptar y enviar / Ahora no) -->
+  <div class="dialog-telegram-overlay" id="dialog-soporte" role="dialog" aria-modal="true" aria-labelledby="sp-title">
+    <div class="dialog-telegram-box">
+      <div class="tg-info sp-info">
+        <div class="tg-badge">SOPORTE</div>
+        <div class="tg-title" id="sp-title">Algo no salió bien</div>
+        <div class="tg-text" id="sp-text"></div>
+        <div class="tg-actions">
+          <button class="tg-btn tg-btn-primary focusable" id="sp-btn-send" type="button">Aceptar y enviar</button>
+          <button class="tg-btn tg-btn-secondary focusable" id="sp-btn-close" type="button">Ahora no</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Dialog: Donaciones voluntarias -->
   <div class="dialog-donaciones-overlay" id="dialog-donaciones" role="dialog" aria-modal="true" aria-labelledby="don-title">
     <div class="don-box">
@@ -506,6 +521,8 @@ if (!Array.prototype.findIndex) {
 <script src="config/api.js"></script>
 <!-- Marca de agua de distribución: lo genera tools/build-ipk.ps1 -Channel. -->
 <script src="js/build-channel.js"></script>
+<!-- Auditoría: debe cargarse antes de app.js (app.js usa window.XuperAudit). -->
+<script src="js/audit.js?v=3.1.141"></script>
 <script src="js/app.js?v=3.1.132"></script>
 </body>
 </html>
