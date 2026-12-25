@@ -95,7 +95,7 @@ test("images without a valid width and non images behave as before", async () =>
 });
 
 function loader(answer) {
-  const context = {
+  const context = { ROOMY: false,
     calls: [], localStorage: { getItem: () => null, setItem() {} }, document: { querySelectorAll: () => [] }, addGoldPosterFallback() {},
     P: (method, payload, done) => { context.calls.push(payload); done(...answer(payload)); },
   };

@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.180";
+  var APP_VERSION = "3.1.181";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -1332,7 +1332,6 @@
       infobar: !0,
       infoTimer: null,
       searchQuery: "",
-      searchNumeric: !1,
       searchSeq: 0,
       searchFocus: null,
       playback: {
@@ -1666,7 +1665,6 @@
     fe,
     he,
     me,
-    ge,
     ye,
     be,
     Ce,
@@ -1788,6 +1786,9 @@
     }
     return tRes;
   }
+  function firstFocusable() {
+    return it()[0] || null;
+  }
   function smoothScroll(el, targetLeft, targetTop, duration) {
     if (!el) return;
     duration = duration || 190;
@@ -1869,10 +1870,12 @@
       }
       /* Rects are screen pixels, scroll offsets are layout pixels: a 720p web
          view scales the app, so the episode list stopped short of the focus. */
-      if (t.classList.contains("pe-episodes") || t.classList.contains("pe-seasons") || t.classList.contains("pcat-grid")) {
+      if (t.classList.contains("pe-episodes") || t.classList.contains("pe-seasons") || t.classList.contains("pcat-grid") || t.classList.contains("search-grid")) {
         if (i.height > 0) deltaY *= t.offsetHeight / i.height;
         if (i.width > 0) deltaX *= t.offsetWidth / i.width;
       }
+      /* El titulo va debajo de la caratula enfocada. */
+      if (deltaY > 0 && t.classList.contains("search-grid")) deltaY += 64;
       if (deltaX !== 0 || deltaY !== 0) {
         if (t.classList.contains("catalog-rail") && deltaX !== 0) {
           /* Riel horizontal de catalogo usa revealRailCard */
@@ -2558,7 +2561,7 @@
       } else if (a && a.length === 1 && t !== 13 && t !== 32) {
         Aa(X.searchQuery + a);
         return void (e.preventDefault && e.preventDefault());
-      } else if (32 === t && (X.focus === me || document.activeElement === me)) {
+      } else if (32 === t && X.searchQuery && !n(X.focus, ".search-results, .search-hot, .search-suggestions")) {
         Aa(X.searchQuery + " ");
         return void (e.preventDefault && e.preventDefault());
       } else if (t >= 48 && t <= 57 && !a) {
@@ -3686,7 +3689,7 @@
 
       // Desalojar texturas de imágenes de TODAS las pestañas VOD inactivas de forma segura
       for (var p = 1; p < He.length; p++) {
-        if (p !== a.page && He[p]) {
+        if (!ROOMY && p !== a.page && He[p]) {
           var oldImgs = He[p].querySelectorAll("img[src]");
           for (var oi = 0; oi < oldImgs.length; oi++) {
             oldImgs[oi].removeAttribute("src");
@@ -3722,6 +3725,17 @@
     }
   }
   var Ct = null;
+  /* Las TVs descargan las caratulas que quedan lejos para no agotar su memoria.
+     Un equipo con 8 GB o mas no lo necesita: las conserva y las adelanta. */
+  function hasRoomyMemory(nav) {
+    return !!nav && nav.deviceMemory >= 8 && !/web0s|webos/i.test(nav.userAgent || "");
+  }
+  var ROOMY = hasRoomyMemory(window.navigator);
+  /* Con la rueda o el puntero no cambia el foco, asi que nadie pedia las
+     caratulas nuevas. No reinicia la espera: un scroll largo carga al pasar. */
+  function loadPostersOnScroll() {
+    Ct || wt(120);
+  }
   function wt(delay) {
     var wait = typeof delay === "number" ? delay : 80;
     Ct && clearTimeout(Ct);
@@ -3756,8 +3770,9 @@
             xLoadPoster(img);
           }
         };
+        var ahead = ROOMY ? aWin * 2 : 0;
         var evictImg = function (img) {
-          if (img && img.hasAttribute("src")) {
+          if (!ROOMY && img && img.hasAttribute("src")) {
             img.removeAttribute("src");
           }
         };
@@ -3781,7 +3796,7 @@
             var rail = rails[rIdx];
             var rRect = rail.getBoundingClientRect();
             // Desalojo activo de memoria si el riel está muy lejos fuera de la vista
-            if (rRect.bottom < -500 || rRect.top > aWin + 800) {
+            if (!ROOMY && (rRect.bottom < -500 || rRect.top > aWin + 800)) {
               var farImgs = rail.querySelectorAll("img[src]");
               for (var fIdx = 0; fIdx < farImgs.length; fIdx++) {
                 evictImg(farImgs[fIdx]);
@@ -3789,7 +3804,7 @@
               continue;
             }
             // Fuera de la ventana visible: saltar sin cargar
-            if (rRect.bottom < -80 || rRect.top > aWin + 160) {
+            if (rRect.bottom < -80 - ahead || rRect.top > aWin + 160 + ahead) {
               continue;
             }
             var pImgs = rail.querySelectorAll("img[data-poster-src]");
@@ -3799,7 +3814,7 @@
               var card = pImg.parentElement;
               var pLeft = (card && card.offsetLeft) || 0;
               // Comprobación horizontal con prefetch de dos pantallas
-              if (shouldPrefetchRailImage(pLeft, rScroll, tWin)) {
+              if (ROOMY || shouldPrefetchRailImage(pLeft, rScroll, tWin)) {
                 loadImg(pImg);
               } else if (shouldEvictRailImage(pLeft, rScroll, tWin)) {
                 evictImg(pImg);
@@ -3822,8 +3837,8 @@
           if (
             isBento ||
             (s &&
-              s.bottom > -80 &&
-              s.top < aWin + 180 &&
+              s.bottom > -80 - ahead &&
+              s.top < aWin + 180 + ahead &&
               s.right > -80 &&
               s.left < tWin + 180)
           ) {
@@ -3921,7 +3936,7 @@
   function xLoadPoster(img) {
     var url = xFreshPosterUrl(img.getAttribute("data-poster-src") || ""),
       width = img._maxWidth || xImgBig[url];
-    if (!width || img._noShrink || !/^https?:\/\//i.test(url)) {
+    if (ROOMY || !width || img._noShrink || !/^https?:\/\//i.test(url)) {
       img.src = url;
       return;
     }
@@ -3986,10 +4001,24 @@
       probe.onerror = next;
       probe.src = option;
     };
-    P("imageProxy", { url: url, width: width }, function (err, res) {
-      !err && res && !1 !== res.returnValue && res.url && options.unshift(res.url);
-      next();
-    });
+    var askService = function (then) {
+      P("imageProxy", { url: url, width: width }, function (err, res) {
+        !err && res && !1 !== res.returnValue && res.url && options.unshift(res.url);
+        then();
+      });
+    };
+    if (!ROOMY) return void askService(next);
+    /* Sin limite de memoria la directa llega antes; el servicio queda de
+       respaldo para las redes que bloquean el dominio de las imagenes. */
+    var direct = new Image();
+    direct.onload = function () {
+      done(url);
+    };
+    direct.onerror = function () {
+      options.shift();
+      askService(next);
+    };
+    direct.src = url;
   }
   /* Portadas de esta sesión para el reporte. Una que falla y luego carga deja
      de contarse como faltante. */
@@ -4036,7 +4065,7 @@
     img.onload = function () {
       if (this._usesPlaceholder) return;
       notePoster(this, !0);
-      if (this._noShrink) return;
+      if (ROOMY || this._noShrink) return;
       if (!(this.naturalWidth * this.naturalHeight > BIG_IMAGE_PIXELS)) return;
       var url = xFreshPosterUrl(this.getAttribute("data-poster-src") || "");
       if (this.src === xImgSmall[url]) {
@@ -8940,6 +8969,11 @@
     });
   }
   window.toggleSeasonPopup = toggleSeasonPopup;
+  /* Sin vocales con tilde: la busqueda no distingue acentos. */
+  var SEARCH_KEYS = ["ABCDEF", "GHIJKL", "MNÑOPQ", "RSTUVW", "XYZ123", "456789", "0"];
+  function searchResultTarget() {
+    return (he && ot(he)) || (t("search-suggestions") && ot(t("search-suggestions")));
+  }
   function _a() {
     ((ce = t("search-keyboard")),
       (pe = t("search-hot")),
@@ -8947,158 +8981,78 @@
       (ve = t("search-empty")),
       (fe = t("search-hot-grid")),
       (he = t("search-result-grid")),
-      (ge = t("search-nav")),
       a(ce),
       a(fe),
-      a(he),
-      ue && ue.classList.add("scrollable"));
+      a(he));
     me = e("input", "kb-edit focusable");
     me.type = "text";
     me.id = "kb-edit-input";
-    me.placeholder = "Buscar películas, series, actores…";
+    me.placeholder = "Película o serie";
     me.autocomplete = "off";
     me.spellcheck = !1;
     me.readOnly = !0;
     me.value = X.searchQuery || "";
-    me.oninput = function () {
-      Aa(me.value);
-    };
-    me.onchange = function () {
+    me.oninput = me.onchange = function () {
       Aa(me.value);
     };
     me.onkeydown = function (e) {
-      var k = e.keyCode || e.which;
-      if (13 === k) {
-        try { me.blur(); } catch (err) { }
-        Pa();
-        var res = ot(he) || (t("search-suggestions") && ot(t("search-suggestions")));
-        if (res) rt(res);
-        e.preventDefault && e.preventDefault();
-      }
+      if (13 !== (e.keyCode || e.which)) return;
+      try { me.blur(); } catch (err) { }
+      Pa();
+      var res = searchResultTarget();
+      if (res) rt(res);
+      e.preventDefault && e.preventDefault();
     };
     me._activate = function () {
       rt(me);
-      if (X.searchQuery && X.searchQuery.trim().length > 0) {
-        Pa();
-        var res = ot(he) || (t("search-suggestions") && ot(t("search-suggestions")));
-        if (res) rt(res);
-      } else {
-        var firstKey = (Be && Be[0]) || (ce && ce.querySelector(".kb-action.focusable"));
-        if (firstKey) rt(firstKey);
-      }
+      var hasText = (X.searchQuery || "").trim().length > 0;
+      var target = (hasText && searchResultTarget()) || Be[0];
+      if (target) rt(target);
     };
     me.onclick = function () {
-      return (me._activate(), !0);
+      return (rt(me), !0);
     };
     me._onMove = function (dir) {
-      if ("down" === dir) {
-        var act = ce ? (ce.querySelector(".kb-action.focusable") || (Be && Be[0])) : null;
-        if (act) {
-          rt(act);
-          return !0;
-        }
-      }
-      if ("right" === dir) {
-        var rightTarget = (pe && pe.querySelector(".search-hot-refresh")) ||
-          (ue && ot(ue)) ||
-          (pe && ot(pe));
-        if (rightTarget) {
-          rt(rightTarget);
-          return !0;
-        }
-      }
-      return !1;
+      var target = null;
+      if ("down" === dir) target = ce.querySelector(".kb-action");
+      if ("right" === dir) target = ot(X.searchQuery ? he : fe);
+      return target ? (rt(target), !0) : !1;
     };
     ce.appendChild(me);
-    for (
-      var i = e("div", "kb-actions"),
-      n = [
-        { cls: "switch", w: 100.5 },
-        { cls: "clear", w: 100.5 },
-        { cls: "del", w: 100.5 },
-        { cls: "go", w: 120 },
-      ],
-      r = 0;
-      r < n.length;
-      r++
-    ) {
-      var o = e("div", "kb-action focusable " + n[r].cls);
-      if ("go" === n[r].cls) {
-        o.textContent = "Busca";
-      } else {
-        var ico = e("div", "ico");
-        if ("switch" === n[r].cls) {
-          ico.className = "ico ico-switch";
-          ico.textContent = "123";
-        } else if ("clear" === n[r].cls) {
-          ico.innerHTML =
-            '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M11.5 11.5l9 9M20.5 11.5l-9 9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
-        } else {
-          ico.innerHTML =
-            '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 7h10a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H12L4.5 16.7a1 1 0 0 1 0-1.4z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 12.5l6 7M21 12.5l-6 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
-        }
-        o.appendChild(ico);
-      }
-      ((o.style.width = n[r].w + "px"),
-        (o._kind = n[r].cls),
-        (o._activate = (function (e) {
-          return function () {
-            "switch" === e
-              ? Ra()
-              : "clear" === e
-                ? Aa("")
-                : "del" === e
-                  ? Aa(X.searchQuery.slice(0, -1))
-                  : Pa();
-          };
-        })(n[r].cls)),
-        i.appendChild(o));
-    }
-    (ce.appendChild(i), (Be = []));
-    for (
-      var s = [
-        ["A", "Á", "B", "C", "D", "E", "É"],
-        ["F", "G", "H", "I", "Í", "J", "K"],
-        ["L", "M", "N", "Ñ", "O", "Ó", "P"],
-        ["Q", "R", "S", "T", "U", "Ú", "Ü"],
-        ["V", "W", "X", "Y", "Z", " "],
-      ],
-      l = 0;
-      l < s.length;
-      l++
-    ) {
-      var d = e("div", "kb-row");
-      d.style.top = 264 + 88.5 * l + "px";
-      for (var c = 0; c < s[l].length; c++) {
-        var p = e(
-          "div",
-          "kb-key focusable" + (" " === s[l][c] ? " space" : ""),
-          " " === s[l][c] ? "" : s[l][c]
-        );
-        ((p._char = s[l][c]),
-          (p._activate = (function (e) {
-            return function () {
-              Aa(X.searchQuery + e);
-            };
-          })(s[l][c])),
-          bindMagicActivate(p),
-          d.appendChild(p),
-          Be.push(p));
-      }
-      ce.appendChild(d);
-    }
-    var u = e("div", "kb-feedback focusable", "Feedback");
-    ((u._activate = function () { }),
-      bindMagicActivate(u),
-      ce.appendChild(u));
-    var hotRef = document.querySelector(".search-hot-refresh");
-    if (hotRef) {
-      hotRef.classList.add("focusable");
-      hotRef._activate = function () {
-        Ia();
-        Yt("Catálogo popular actualizado");
+    Be = [];
+    var addKey = function (row, cls, label, action) {
+      var key = e("div", cls + " focusable", label);
+      key._activate = action;
+      bindMagicActivate(key);
+      row.appendChild(key);
+      return key;
+    };
+    var typeKey = function (value) {
+      return function () {
+        Aa((X.searchQuery || "") + value);
       };
-      bindMagicActivate(hotRef);
+    };
+    var actions = e("div", "kb-row kb-actions");
+    addKey(actions, "kb-action", "Espacio", typeKey(" "));
+    addKey(actions, "kb-action", "Borrar", function () {
+      Aa((X.searchQuery || "").slice(0, -1));
+    });
+    addKey(actions, "kb-action", "Limpiar", function () {
+      Aa("");
+    });
+    ce.appendChild(actions);
+    for (var r = 0; r < SEARCH_KEYS.length; r++) {
+      var row = e("div", "kb-row");
+      for (var c = 0; c < SEARCH_KEYS[r].length; c++) {
+        var ch = SEARCH_KEYS[r].charAt(c);
+        Be.push(addKey(row, "kb-key", ch, typeKey(ch)));
+      }
+      if (r === SEARCH_KEYS.length - 1)
+        addKey(row, "kb-key kb-go", "Ver resultados", function () {
+          var res = searchResultTarget() || ot(fe);
+          if (res) rt(res);
+        });
+      ce.appendChild(row);
     }
     (Ia(),
       ue.classList.remove("is-active"),
@@ -9109,7 +9063,7 @@
   function ka(t, a) {
     var n = e("div", "search-cell");
     return (
-      i(n, (a % 5) * 246, 437 * Math.floor(a / 5), 246, 437),
+      i(n, 8 + (a % 5) * 244, 8 + 434 * Math.floor(a / 5), 222, 420),
       n.appendChild(xt(t, 0, 0, 222, 329, { gold: !0 })),
       n.appendChild(e("div", "s-name", t.title)),
       n
@@ -9339,52 +9293,31 @@
   function La() {
     (ce || _a(), lt("search"), X.searchQuery || Ia(), rt(me));
   }
-  function updateSearchSuggestions(query) {
-    var sugContainer = t("search-suggestions");
-    if (!sugContainer) return;
-    a(sugContainer);
-    if (!query || query.length < 2) {
-      sugContainer.classList.remove("is-active");
-      return;
-    }
-    var cleanQ = o(query.trim());
-    var matches = [];
-    var seenTitles = {};
-    for (var i = 0; i < l.length; i++) {
-      var itm = l[i];
-      if (!itm || !itm.title) continue;
-      var cleanTitle = o(itm.title);
-      var idx = cleanTitle.indexOf(cleanQ);
-      if (-1 !== idx) {
-        var baseKey = cleanTitle.replace(/[^a-z0-9]/g, "");
-        if (!seenTitles[baseKey]) {
-          seenTitles[baseKey] = !0;
-          var sScore = (0 === idx ? 100 : 50) + (parseFloat(itm.score) || 0) * 10;
-          matches.push({ title: itm.title, score: sScore });
-        }
-      }
-    }
-    matches.sort(function (a, b) {
-      return b.score - a.score;
-    });
-    var topSuggestions = matches.slice(0, 5);
-    if (0 === topSuggestions.length) {
-      sugContainer.classList.remove("is-active");
-      return;
-    }
-    sugContainer.classList.add("is-active");
-    var lbl = e("span", "search-sug-label", "Sugerencias:");
-    sugContainer.appendChild(lbl);
-    for (var s = 0; s < topSuggestions.length; s++) {
-      (function (sugTitle) {
-        var chip = e("button", "search-sug-chip focusable", sugTitle);
-        chip._activate = function () {
-          Aa(sugTitle);
+  /* Nombres distintos entre los mejores resultados, sin repetir temporadas. */
+  function updateSearchSuggestions(items, query) {
+    var box = t("search-suggestions"),
+      seen = {},
+      count = 0;
+    if (!box) return;
+    /* Si el foco esta aqui, cambiar la lista lo dejaria en el aire. */
+    if (query && n(X.focus, ".search-suggestions") && X.searching === !1) return;
+    a(box);
+    for (var i = 0; query && query.length > 1 && i < items.length && count < 4; i++) {
+      var name = searchSeason(items[i].title).name,
+        key = searchWords(name);
+      if (!key || seen[key] || key === searchWords(query)) continue;
+      seen[key] = !0;
+      count++;
+      var chip = e("button", "search-sug-chip focusable", name);
+      chip._activate = (function (value) {
+        return function () {
+          Aa(value);
         };
-        bindMagicActivate(chip);
-        sugContainer.appendChild(chip);
-      })(topSuggestions[s].title);
+      })(name);
+      bindMagicActivate(chip);
+      box.appendChild(chip);
     }
+    box.classList[count ? "add" : "remove"]("is-active");
   }
   function Ma() {
     var scored = [];
@@ -9451,195 +9384,184 @@
     (X.searchTimer && (clearTimeout(X.searchTimer), (X.searchTimer = null)),
       (X.searchQuery = ""),
       Ea(),
-      updateSearchSuggestions(""),
+      updateSearchSuggestions([], ""),
       he && a(he),
+      X.searchSeq++,
+      (X.searching = !1),
       (X.searchMatches = []),
-      (X.searchPage = 0),
-      ge && (ge.textContent = ""),
       ue && ue.classList.remove("is-active"),
       ve && ve.classList.remove("is-active"),
       pe && pe.classList.remove("is-hidden"));
   }
+  /* El portal mezcla titulos que solo comparten letras o una palabra suelta:
+     aqui se decide que coincide de verdad y en que orden. */
+  var SEARCH_MINOR = " a al de del e el en la las lo los o of the un una y and ";
+  function searchWords(text) {
+    return o(text || "").replace(/['\u2019]/g, "").replace(/[^a-z0-9\u00c0-\u1fff\u3040-\uffff]+/g, " ").replace(/^ | $/g, "");
+  }
+  /* "Batman T2", "Batman Temp.2" y "Batman S2" son la misma serie. */
+  function searchSeason(title) {
+    var m = /\s+(?:t|s|temp\.?|season|temporada)\s*(\d{1,3})\s*$/i.exec(title || "");
+    return { name: m ? String(title).slice(0, m.index) : String(title || ""), number: m ? +m[1] : 0 };
+  }
+  /* 0: no coincide. Cada escalon pesa mas que cualquier popularidad. */
+  function searchTextScore(text, wanted) {
+    var name = searchWords(text);
+    if (!name || !wanted) return 0;
+    if (name === wanted) return 9;
+    /* "hombre arana" tambien es el comienzo de "El Hombre Arana". */
+    var bare = name.replace(/^(el|la|los|las|the|un|una) /, "");
+    if (bare === wanted) return 9;
+    if (0 === (bare + " ").indexOf(wanted + " ")) return 8;
+    var padded = " " + name + " ";
+    if (0 === padded.indexOf(" " + wanted + " ")) return 8;
+    if (-1 !== padded.indexOf(" " + wanted + " ")) return 7;
+    if (0 === name.indexOf(wanted)) return 6;
+    if (-1 !== padded.indexOf(" " + wanted)) return 5;
+    var words = name.split(" "),
+      glued = wanted.replace(/ /g, "");
+    /* "spiderman" encuentra "Spider-Man" y al reves. */
+    if (glued.length >= 5)
+      for (var w = 0; w < words.length; w++)
+        if (0 === words.slice(w).join("").indexOf(glued)) return 4;
+    var parts = wanted.split(" "),
+      main = [];
+    for (var k = 0; k < parts.length; k++)
+      -1 === SEARCH_MINOR.indexOf(" " + parts[k] + " ") && main.push(parts[k]);
+    if (!main.length || parts.length < 2) main = parts;
+    var whole = !0;
+    for (var m = 0; m < main.length; m++) {
+      var stem = main[m].length > 4 ? main[m].replace(/s$/, "") : main[m],
+        found = 0;
+      for (var n = 0; n < words.length && found < 2; n++)
+        if (words[n] === main[m] || words[n] === stem || words[n] === stem + "s") found = 2;
+        else if (0 === words[n].indexOf(stem)) found = 1;
+      if (!found) return 0;
+      if (found < 2) whole = !1;
+    }
+    return whole ? 3 : 2;
+  }
+  function searchScore(item, query) {
+    var wanted = searchWords(query),
+      own = searchTextScore(searchSeason(item.title).name, wanted) || searchTextScore(item.title, wanted),
+      other = searchTextScore(searchSeason(item.alias).name, wanted);
+    return Math.max(own * 10, other > 4 ? other * 10 - 25 : other ? 5 : 0);
+  }
+  /* Ordena, junta las temporadas de una serie y descarta lo que no coincide.
+     Si nada coincide se respeta lo que propuso el portal. */
+  function rankSearch(items, query) {
+    var rows = [],
+      best = {},
+      seen = {};
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || !item.id || seen[item.id]) continue;
+      seen[item.id] = !0;
+      var match = searchScore(item, query);
+      if (!match) continue;
+      var season = searchSeason(item.title),
+        year = parseInt(item.year, 10) || 0,
+        score = match * 100 + (parseFloat(item.score) || 0) * 4 + Math.max(0, Math.min(40, year - 1990)),
+        key = season.number ? searchWords(season.name) + "|" + searchWords(searchSeason(item.alias).name) : "#" + item.id;
+      rows.push({ item: item, key: key, season: season.number, score: score, at: i });
+      best[key] = Math.max(best[key] || 0, score);
+    }
+    rows.sort(function (a, b) {
+      return best[b.key] - best[a.key] ||
+        (a.key === b.key ? a.season - b.season : a.key < b.key ? -1 : 1) ||
+        a.at - b.at;
+    });
+    var out = [];
+    for (var r = 0; r < rows.length; r++) out.push(rows[r].item);
+    return out;
+  }
   function Pa() {
-    var e = X.searchQuery || "",
-      t = o(e.trim());
-    if (t) {
-      updateSearchSuggestions(e.trim());
-      var scoredMatches = [];
-      var seenIds = {};
-      for (var i = 0; i < l.length; i++) {
-        var itm = l[i];
-        if (!itm || !itm.id || seenIds[itm.id]) continue;
-        var title = o(itm.title || ""),
-          alias = itm.alias ? o(itm.alias) : "";
-        var matchScore = 0;
-        if (title === t) {
-          matchScore += 2000;
-        } else if (0 === title.indexOf(t)) {
-          matchScore += 1000;
-        } else {
-          var wordIdx = title.indexOf(" " + t);
-          if (-1 !== wordIdx) {
-            matchScore += 500;
-          } else if (-1 !== title.indexOf(t)) {
-            matchScore += 250;
-          } else if (alias && -1 !== alias.indexOf(t)) {
-            matchScore += 150;
-          }
+    var query = (X.searchQuery || "").trim();
+    X.searchTimer && (clearTimeout(X.searchTimer), (X.searchTimer = null));
+    if (!query) return void Da();
+    var found = rankSearch(l, query),
+      seq = ++X.searchSeq;
+    updateSearchSuggestions(found, query);
+    X.searching = "portal" === p.mode && query.length >= 2;
+    qa(found);
+    if (!X.searching) return;
+    X.searchTimer = setTimeout(function () {
+      X.searchTimer = null;
+      P("search", { value: query }, function (err, res) {
+        if (seq !== X.searchSeq) return;
+        X.searching = !1;
+        var items = (!err && res && !1 !== res.returnValue && res.items) || [],
+          extra = [];
+        for (var r = 0; r < items.length; r++) extra.push(T(items[r], r + 1));
+        /* Con el foco ya en los resultados no se reordena lo que se mira. */
+        var reading = n(X.focus, ".search-results"),
+          all = rankSearch(reading ? extra : found.concat(extra), query);
+        if (reading) {
+          var known = {},
+            fresh = [];
+          for (var k = 0; k < found.length; k++) known[found[k].id] = !0;
+          for (var f = 0; f < all.length; f++) known[all[f].id] || fresh.push(all[f]);
+          all = found.concat(fresh);
         }
-        if (matchScore > 0) {
-          seenIds[itm.id] = !0;
-          var numScore = parseFloat(itm.score) || 0;
-          matchScore += numScore * 15;
-          var y = parseInt(itm.year, 10) || 0;
-          if (y > 2000) matchScore += (y - 2000) * 2;
-          var catKind = (String(itm.category || "") + " " + String(itm.kind || "")).toLowerCase();
-          if (/top|destacad|estreno|popular|cartelera/i.test(catKind)) matchScore += 100;
-          if (/netflix|hbo|disney|prime|apple|paramount/i.test(catKind)) matchScore += 50;
-          scoredMatches.push({ item: itm, score: matchScore });
-        }
-      }
-      scoredMatches.sort(function (a, b) {
-        return b.score - a.score;
+        all.length || (all = extra);
+        updateSearchSuggestions(all, query);
+        qa(all, !!reading);
       });
-      var a = [];
-      for (var k = 0; k < scoredMatches.length; k++) {
-        a.push(scoredMatches[k].item);
-      }
-      if (
-        (qa(a),
-          X.searchTimer && clearTimeout(X.searchTimer),
-          "portal" === p.mode && t.length >= 2)
-      ) {
-        var s = ++X.searchSeq;
-        X.searchTimer = setTimeout(function () {
-          P("search", { value: e.trim() }, function (e, t) {
-            if (
-              s === X.searchSeq &&
-              !e &&
-              t &&
-              !1 !== t.returnValue &&
-              t.items &&
-              t.items.length
-            ) {
-              for (var i = a.slice(), n = {}, r = 0; r < i.length; r++)
-                n[String(i[r].id)] = !0;
-              for (var o = 0; o < t.items.length; o++) {
-                var l = T(t.items[o], i.length + 1);
-                n[String(l.id)] || ((n[String(l.id)] = !0), i.push(l));
-              }
-              qa(i);
-            }
-          });
-        }, 350);
-      }
-    } else {
-      updateSearchSuggestions("");
-      Da();
+    }, 350);
+  }
+  var SEARCH_BATCH = 20;
+  /* `more` agrega al final lo que contesto el portal sin redibujar la lista. */
+  function qa(items, more) {
+    X.searchMatches = items || [];
+    var total = X.searchMatches.length,
+      title = t("search-title"),
+      count = t("search-count");
+    pe.classList.add("is-hidden");
+    ue.classList.add("is-active");
+    title && (title.textContent = "Resultados de “" + (X.searchQuery || "").trim() + "”");
+    count && (count.textContent = total ? total + (1 === total ? " título" : " títulos") : "");
+    if (!more) {
+      a(he);
+      he.scrollTop = 0;
+      he.onscroll = function () {
+        he.scrollTop + he.clientHeight > he.scrollHeight - 600 && addSearchResults();
+      };
     }
-  }
-  var Oa = 10;
-  function qa(e) {
-    ((X.searchMatches = e || []), (X.searchPage = 0), Na(0, -1));
-  }
-  function Na(e, t) {
-    var i = X.searchMatches || [];
-    if (
-      (pe.classList.add("is-hidden"),
-        ue.classList.add("is-active"),
-        a(he),
-        0 === i.length)
-    )
-      return (
-        ve.classList.add("is-active"),
-        void (ge && (ge.textContent = ""))
-      );
+    if (!total) {
+      var empty = t("search-empty-title");
+      ve.classList.add("is-active");
+      ve.classList[X.searching ? "add" : "remove"]("is-searching");
+      empty && (empty.textContent = X.searching ? "Buscando…" : "No encontramos ese título");
+      return;
+    }
     ve.classList.remove("is-active");
-    var r = Math.ceil(i.length / Oa),
-      o = Math.max(0, Math.min(r - 1, e || 0));
-    X.searchPage = o;
-    var s = o * Oa,
-      l = Math.min(i.length, s + Oa);
-    ge &&
-      (ge.textContent =
-        "Resultados " +
-        (s + 1) +
-        "-" +
-        l +
-        " de " +
-        i.length +
-        (r > 1 ? "  ·  Página " + (o + 1) + "/" + r : ""));
-    for (var d = s; d < l; d++) {
-      var c = d - s,
-        p = ka(T(i[d], d + 1), c),
-        u = p.querySelector(".poster");
-      (u &&
-        (function (e, t) {
-          u._onMove = function (a) {
-            return "down" === a && e >= 5 && l < i.length
-              ? (Na(o + 1, t), !0)
-              : "up" === a && e < 5 && s > 0 && (Na(o - 1, 5 + t), !0);
-          };
-        })(c, c % 5),
-        he.appendChild(p));
-    }
-    if (((he.style.height = "874px"), t >= 0)) {
-      var v = he.querySelectorAll(".poster.focusable")[t];
-      (v || (v = ot(he)), v && rt(v));
-    } else if (
+    (he.children.length < SEARCH_BATCH || !more) && addSearchResults();
+    if (
+      !more &&
       "search" === X.screen &&
-      (n(X.focus, ".search-hot") || n(X.focus, ".search-results"))
+      (n(X.focus, ".search-hot") || n(X.focus, ".search-results") || n(X.focus, ".search-suggestions"))
     ) {
-      var f = ot(he);
-      f && rt(f);
+      var first = ot(he);
+      first && rt(first);
     }
   }
-  function Ra() {
-    X.searchNumeric = !X.searchNumeric;
-    var t = ce.querySelector(".kb-action.switch .ico");
-    t &&
-      (t.className = "ico ico-switch",
-        (t.textContent = X.searchNumeric ? "ABC" : "123"));
-    var a = ce.querySelectorAll(".kb-row:not(.kb-row-num)");
-    if (X.searchNumeric) {
-      for (var i = 0; i < a.length; i++) a[i].classList.add("hidden");
-      if (!ce.querySelector(".kb-row-num"))
-        for (
-          var n = [
-            ["1", "2", "3", "4", "5", "6", "7"],
-            ["8", "9", "0", " "],
-          ],
-          r = 0;
-          r < n.length;
-          r++
-        ) {
-          var o = e("div", "kb-row kb-row-num");
-          o.style.top = 264 + 88.5 * r + "px";
-          for (var s = 0; s < n[r].length; s++) {
-            var l = e(
-              "div",
-              "kb-key focusable" + (" " === n[r][s] ? " space" : ""),
-              " " === n[r][s] ? "" : n[r][s]
-            );
-            ((l._activate = (function (e) {
-              return function () {
-                Aa(X.searchQuery + e);
-              };
-            })(n[r][s])),
-              o.appendChild(l));
-          }
-          ce.appendChild(o);
-        }
-      for (var d = ce.querySelectorAll(".kb-row-num"), c = 0; c < d.length; c++)
-        d[c].classList.remove("hidden");
-    } else {
-      for (var p = 0; p < a.length; p++) a[p].classList.remove("hidden");
-      Be.forEach(function (e) {
-        e.classList.remove("hidden");
-      });
-      for (var u = ce.querySelectorAll(".kb-row-num"), v = 0; v < u.length; v++)
-        u[v].classList.add("hidden");
+  function addSearchResults() {
+    var items = X.searchMatches || [],
+      from = he.children.length,
+      to = Math.min(items.length, from + SEARCH_BATCH);
+    if (from >= to) return;
+    for (var d = from; d < to; d++) {
+      var cell = ka(T(items[d], d + 1), d),
+        poster = cell.querySelector(".poster");
+      poster &&
+        (poster._onFocus = (function (index) {
+          return function () {
+            index >= he.children.length - 10 && addSearchResults();
+          };
+        })(d));
+      he.appendChild(cell);
     }
+    wt();
   }
   function Va() {
     ((ye = t("settings-menu")),
@@ -18084,6 +18006,7 @@
         }
       }
     }, !1);
+    window.addEventListener("scroll", loadPostersOnScroll, !0);
     window.addEventListener("wheel", function (e) {
       var delta = e.deltaY || e.wheelDelta || 0;
       if (!delta) return;

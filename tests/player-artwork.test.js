@@ -20,7 +20,7 @@ function classes() {
 /* `works` lists the addresses that load; every attempt is recorded in order. */
 function setup(works, offline) {
   const queue = [];
-  const context = {
+  const context = { ROOMY: false,
     tried: [], asked: [], timers: [],
     xFreshPosterUrl: (url) => url,
     P(method, payload, done) {
@@ -70,6 +70,22 @@ test("artwork falls back to the direct address and then to HTTP", () => {
     assert.deepEqual(c.tried, offline ? [URL_, http] : [PROXY, URL_, http]);
     assert.equal(got, http);
   }
+});
+
+test("with memory to spare the direct address goes first and the service is the backup", () => {
+  let got;
+  const quick = setup([URL_]);
+  quick.ROOMY = true;
+  quick.xLoadArt(URL_, 1280, (url) => (got = url));
+  quick.flush();
+  assert.equal(got, URL_);
+  assert.deepEqual(quick.asked, []);
+  const blocked = setup([PROXY]);
+  blocked.ROOMY = true;
+  blocked.xLoadArt(URL_, 1280, (url) => (got = url));
+  blocked.flush();
+  assert.equal(got, PROXY);
+  assert.deepEqual(blocked.tried, [URL_, PROXY]);
 });
 
 test("artwork that never loads reports an empty address", () => {
