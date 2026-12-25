@@ -9293,50 +9293,31 @@
   function La() {
     (ce || _a(), lt("search"), X.searchQuery || Ia(), rt(me));
   }
-  function updateSearchSuggestions(query) {
-    var sugContainer = t("search-suggestions");
-    if (!sugContainer) return;
-    a(sugContainer);
-    if (!query || query.length < 2) {
-      sugContainer.classList.remove("is-active");
-      return;
-    }
-    var cleanQ = o(query.trim());
-    var matches = [];
-    var seenTitles = {};
-    for (var i = 0; i < l.length; i++) {
-      var itm = l[i];
-      if (!itm || !itm.title) continue;
-      var cleanTitle = o(itm.title);
-      var idx = cleanTitle.indexOf(cleanQ);
-      if (-1 !== idx) {
-        var baseKey = cleanTitle.replace(/[^a-z0-9]/g, "");
-        if (!seenTitles[baseKey]) {
-          seenTitles[baseKey] = !0;
-          var sScore = (0 === idx ? 100 : 50) + (parseFloat(itm.score) || 0) * 10;
-          matches.push({ title: itm.title, score: sScore });
-        }
-      }
-    }
-    matches.sort(function (a, b) {
-      return b.score - a.score;
-    });
-    var topSuggestions = matches.slice(0, 4);
-    if (0 === topSuggestions.length) {
-      sugContainer.classList.remove("is-active");
-      return;
-    }
-    sugContainer.classList.add("is-active");
-    for (var s = 0; s < topSuggestions.length; s++) {
-      (function (sugTitle) {
-        var chip = e("button", "search-sug-chip focusable", sugTitle);
-        chip._activate = function () {
-          Aa(sugTitle);
+  /* Nombres distintos entre los mejores resultados, sin repetir temporadas. */
+  function updateSearchSuggestions(items, query) {
+    var box = t("search-suggestions"),
+      seen = {},
+      count = 0;
+    if (!box) return;
+    /* Si el foco esta aqui, cambiar la lista lo dejaria en el aire. */
+    if (query && n(X.focus, ".search-suggestions") && X.searching === !1) return;
+    a(box);
+    for (var i = 0; query && query.length > 1 && i < items.length && count < 4; i++) {
+      var name = searchSeason(items[i].title).name,
+        key = searchWords(name);
+      if (!key || seen[key] || key === searchWords(query)) continue;
+      seen[key] = !0;
+      count++;
+      var chip = e("button", "search-sug-chip focusable", name);
+      chip._activate = (function (value) {
+        return function () {
+          Aa(value);
         };
-        bindMagicActivate(chip);
-        sugContainer.appendChild(chip);
-      })(topSuggestions[s].title);
+      })(name);
+      bindMagicActivate(chip);
+      box.appendChild(chip);
     }
+    box.classList[count ? "add" : "remove"]("is-active");
   }
   function Ma() {
     var scored = [];
@@ -9403,7 +9384,7 @@
     (X.searchTimer && (clearTimeout(X.searchTimer), (X.searchTimer = null)),
       (X.searchQuery = ""),
       Ea(),
-      updateSearchSuggestions(""),
+      updateSearchSuggestions([], ""),
       he && a(he),
       X.searchSeq++,
       (X.searching = !1),
@@ -9412,53 +9393,95 @@
       ve && ve.classList.remove("is-active"),
       pe && pe.classList.remove("is-hidden"));
   }
-  /* Que tan bien responde un titulo a lo escrito; 0 si falta alguna palabra. */
+  /* El portal mezcla titulos que solo comparten letras o una palabra suelta:
+     aqui se decide que coincide de verdad y en que orden. */
+  var SEARCH_MINOR = " a al de del e el en la las lo los o of the un una y and ";
   function searchWords(text) {
-    return o(text || "").replace(/[^a-z0-9\u00c0-\uffff]+/g, " ").replace(/^ | $/g, "");
+    return o(text || "").replace(/['\u2019]/g, "").replace(/[^a-z0-9\u00c0-\u1fff\u3040-\uffff]+/g, " ").replace(/^ | $/g, "");
+  }
+  /* "Batman T2", "Batman Temp.2" y "Batman S2" son la misma serie. */
+  function searchSeason(title) {
+    var m = /\s+(?:t|s|temp\.?|season|temporada)\s*(\d{1,3})\s*$/i.exec(title || "");
+    return { name: m ? String(title).slice(0, m.index) : String(title || ""), number: m ? +m[1] : 0 };
+  }
+  /* 0: no coincide. Cada escalon pesa mas que cualquier popularidad. */
+  function searchTextScore(text, wanted) {
+    var name = searchWords(text);
+    if (!name || !wanted) return 0;
+    if (name === wanted) return 9;
+    /* "hombre arana" tambien es el comienzo de "El Hombre Arana". */
+    var bare = name.replace(/^(el|la|los|las|the|un|una) /, "");
+    if (bare === wanted) return 9;
+    if (0 === (bare + " ").indexOf(wanted + " ")) return 8;
+    var padded = " " + name + " ";
+    if (0 === padded.indexOf(" " + wanted + " ")) return 8;
+    if (-1 !== padded.indexOf(" " + wanted + " ")) return 7;
+    if (0 === name.indexOf(wanted)) return 6;
+    if (-1 !== padded.indexOf(" " + wanted)) return 5;
+    var words = name.split(" "),
+      glued = wanted.replace(/ /g, "");
+    /* "spiderman" encuentra "Spider-Man" y al reves. */
+    if (glued.length >= 5)
+      for (var w = 0; w < words.length; w++)
+        if (0 === words.slice(w).join("").indexOf(glued)) return 4;
+    var parts = wanted.split(" "),
+      main = [];
+    for (var k = 0; k < parts.length; k++)
+      -1 === SEARCH_MINOR.indexOf(" " + parts[k] + " ") && main.push(parts[k]);
+    if (!main.length || parts.length < 2) main = parts;
+    var whole = !0;
+    for (var m = 0; m < main.length; m++) {
+      var stem = main[m].length > 4 ? main[m].replace(/s$/, "") : main[m],
+        found = 0;
+      for (var n = 0; n < words.length && found < 2; n++)
+        if (words[n] === main[m] || words[n] === stem || words[n] === stem + "s") found = 2;
+        else if (0 === words[n].indexOf(stem)) found = 1;
+      if (!found) return 0;
+      if (found < 2) whole = !1;
+    }
+    return whole ? 3 : 2;
   }
   function searchScore(item, query) {
     var wanted = searchWords(query),
-      title = searchWords(item.title),
-      alias = searchWords(item.alias);
-    if (!wanted) return 0;
-    if (title === wanted) return 2000;
-    if (0 === title.indexOf(wanted)) return 1000;
-    if (-1 !== title.indexOf(" " + wanted)) return 500;
-    if (-1 !== title.indexOf(wanted)) return 250;
-    if (-1 !== alias.indexOf(wanted)) return 150;
-    var words = wanted.split(" "),
-      all = " " + title + " " + alias;
-    for (var i = 0; i < words.length; i++)
-      if (-1 === all.indexOf(" " + words[i])) return 0;
-    return 100;
+      own = searchTextScore(searchSeason(item.title).name, wanted) || searchTextScore(item.title, wanted),
+      other = searchTextScore(searchSeason(item.alias).name, wanted);
+    return Math.max(own * 10, other > 4 ? other * 10 - 25 : other ? 5 : 0);
+  }
+  /* Ordena, junta las temporadas de una serie y descarta lo que no coincide.
+     Si nada coincide se respeta lo que propuso el portal. */
+  function rankSearch(items, query) {
+    var rows = [],
+      best = {},
+      seen = {};
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || !item.id || seen[item.id]) continue;
+      seen[item.id] = !0;
+      var match = searchScore(item, query);
+      if (!match) continue;
+      var season = searchSeason(item.title),
+        year = parseInt(item.year, 10) || 0,
+        score = match * 100 + (parseFloat(item.score) || 0) * 4 + Math.max(0, Math.min(40, year - 1990)),
+        key = season.number ? searchWords(season.name) + "|" + searchWords(searchSeason(item.alias).name) : "#" + item.id;
+      rows.push({ item: item, key: key, season: season.number, score: score, at: i });
+      best[key] = Math.max(best[key] || 0, score);
+    }
+    rows.sort(function (a, b) {
+      return best[b.key] - best[a.key] ||
+        (a.key === b.key ? a.season - b.season : a.key < b.key ? -1 : 1) ||
+        a.at - b.at;
+    });
+    var out = [];
+    for (var r = 0; r < rows.length; r++) out.push(rows[r].item);
+    return out;
   }
   function Pa() {
     var query = (X.searchQuery || "").trim();
     X.searchTimer && (clearTimeout(X.searchTimer), (X.searchTimer = null));
     if (!query) return void Da();
-    updateSearchSuggestions(query);
-    var scored = [],
-      seen = {};
-    for (var i = 0; i < l.length; i++) {
-      var itm = l[i];
-      if (!itm || !itm.id || seen[itm.id]) continue;
-      var score = searchScore(itm, query);
-      if (!score) continue;
-      seen[itm.id] = !0;
-      score += (parseFloat(itm.score) || 0) * 15;
-      var y = parseInt(itm.year, 10) || 0;
-      if (y > 2000) score += (y - 2000) * 2;
-      var kind = (String(itm.category || "") + " " + String(itm.kind || "")).toLowerCase();
-      if (/top|destacad|estreno|popular|cartelera/i.test(kind)) score += 100;
-      if (/netflix|hbo|disney|prime|apple|paramount/i.test(kind)) score += 50;
-      scored.push({ item: itm, score: score });
-    }
-    scored.sort(function (a, b) {
-      return b.score - a.score;
-    });
-    var found = [];
-    for (var k = 0; k < scored.length; k++) found.push(scored[k].item);
-    var seq = ++X.searchSeq;
+    var found = rankSearch(l, query),
+      seq = ++X.searchSeq;
+    updateSearchSuggestions(found, query);
     X.searching = "portal" === p.mode && query.length >= 2;
     qa(found);
     if (!X.searching) return;
@@ -9468,14 +9491,21 @@
         if (seq !== X.searchSeq) return;
         X.searching = !1;
         var items = (!err && res && !1 !== res.returnValue && res.items) || [],
-          all = found.slice();
-        for (var r = 0; r < items.length; r++) {
-          var extra = T(items[r], all.length + 1);
-          if (seen[extra.id]) continue;
-          seen[extra.id] = !0;
-          all.push(extra);
+          extra = [];
+        for (var r = 0; r < items.length; r++) extra.push(T(items[r], r + 1));
+        /* Con el foco ya en los resultados no se reordena lo que se mira. */
+        var reading = n(X.focus, ".search-results"),
+          all = rankSearch(reading ? extra : found.concat(extra), query);
+        if (reading) {
+          var known = {},
+            fresh = [];
+          for (var k = 0; k < found.length; k++) known[found[k].id] = !0;
+          for (var f = 0; f < all.length; f++) known[all[f].id] || fresh.push(all[f]);
+          all = found.concat(fresh);
         }
-        qa(all, !0);
+        all.length || (all = extra);
+        updateSearchSuggestions(all, query);
+        qa(all, !!reading);
       });
     }, 350);
   }

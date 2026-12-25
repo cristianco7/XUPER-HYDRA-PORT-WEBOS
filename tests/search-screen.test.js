@@ -49,7 +49,7 @@ test('only a machine with memory to spare keeps every poster', function () {
 });
 
 test('words match in any order, with or without accents and symbols', function () {
-  var box = sandbox(fold + between('  function searchWords(', '  function Pa()'));
+  var box = sandbox(fold + between('  var SEARCH_MINOR', '  function Pa()'));
   var score = function (title, query, alias) {
     return box.searchScore({ title: title, alias: alias }, query);
   };
@@ -152,4 +152,49 @@ test('closing a notice with nothing to return to falls back to a visible control
   assert.equal(box.firstFocusable(), 'first');
   box.it = function () { return []; };
   assert.equal(box.firstFocusable(), null);
+});
+
+function ranked(query, list) {
+  var box = sandbox(fold + between('  var SEARCH_MINOR', '  function Pa()'));
+  var items = list.map(function (row, i) {
+    var parts = row.split(' | ');
+    return { id: String(i + 1), title: parts[0], alias: parts[1] || parts[0], year: parts[2] || '2020', score: parts[3] || '7' };
+  });
+  return Array.from(box.rankSearch(items, query), function (item) { return item.title; });
+}
+
+/* Lists copied from what the portal answers. */
+test('titles that only share letters or one word are left out', function () {
+  assert.deepEqual(ranked('it', [
+    'Itxaso T1 | Itxaso S1', 'Víctima imperfecta | Quitter la nuit', 'Mexico Fit', 'IT | It', 'It, de Stephen King | It'
+  ]), ['IT', 'It, de Stephen King', 'Itxaso T1']);
+  assert.deepEqual(ranked('piedra harry', [
+    'Harry & Meghan Temp.1', 'Harry el ejecutor | The Enforcer',
+    "Harry Potter y la piedra filosofal | Harry Potter and the Sorcerer's Stone"
+  ]), ['Harry Potter y la piedra filosofal']);
+  assert.deepEqual(ranked('el rey leon', [
+    'Reyes T11 | Reis S11', 'Los leones de Sicilia T1', 'Mufasa: El rey león', 'El rey león | The Lion King'
+  ]), ['El rey león', 'Mufasa: El rey león']);
+});
+
+test('plurals, glued words and small words do not get in the way', function () {
+  assert.equal(ranked('rapidos furiosos', ['Rápido y Furioso', 'Rápidos y peligrosos 2 | Børning 2']).join(), 'Rápido y Furioso');
+  assert.equal(ranked('spiderman', ['Spider-Man: Sin camino a casa']).length, 1);
+  assert.equal(ranked('spider man', ['Spiderman']).length, 1);
+  assert.equal(ranked('hombre araña', ['El Hombre Araña 1 | Spider-Man', 'Araña']).join(), 'El Hombre Araña 1');
+});
+
+test('the seasons of a series stay together and in order', function () {
+  assert.deepEqual(ranked('batman', [
+    'Batman T4 | The Batman Season4 | 2004', 'Batman Azteca | Batman Azteca | 2025', 'Batman T1 | The Batman Season1 | 2004',
+    'Batman | Batman | 1989 | 9.9', 'Batman T2 | The Batman Season2 | 2004'
+  ]), ['Batman T1', 'Batman T2', 'Batman T4', 'Batman', 'Batman Azteca'], 'newer exact match first');
+});
+
+test('nothing in common returns an empty ranking', function () {
+  assert.deepEqual(ranked('zzz', ['Amor', 'Batman']), []);
+});
+
+test('a leading article does not push a title down', function () {
+  assert.equal(ranked('hombre araña', ['Tomic: El hombre-araña de París | x | 2026', 'El Hombre Araña 2 | Spider-Man 2 | 2004'])[0], 'El Hombre Araña 2');
 });
