@@ -1,9 +1,9 @@
 {
-  "version": "3.1.180",
+  "version": "3.1.181",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.180/com.webosflux.xuptertv.fidelity_3.1.180_all.ipk",
-  "sha256": "7774043f895d11fda8985415f8df4144f69a7eef71e82b76ee026af98a5c659c",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.181/com.webosflux.xuptertv.fidelity_3.1.181_all.ipk",
+  "sha256": "78bc2b54e88656fc0375371e50f69775b6a34e23cd440d1473f2f974aeae6f08",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -40,9 +40,10 @@
     "3.1.177": "e8c74675869f342fda9e4e2d70137955c0e9e5ecc4773ca045e379073507c25a",
     "3.1.178": "e52c13301c7ed93195be622c0c2c914c87b572e754d45009c5fce74429c182a6",
     "3.1.179": "c1b81b2118351abf0a94b10412460ec8e491ed97541723a6089925f57c2e93d1",
-    "3.1.180": "e9f6b954962f70002d6a9877801f7f8c4e874edbfac25164baac6db0928ccde1"
+    "3.1.180": "e9f6b954962f70002d6a9877801f7f8c4e874edbfac25164baac6db0928ccde1",
+    "3.1.181": "35c1e7a79264c14d400b0a3909e1d90e4b92ca390d885822072227e00adde5cc"
   },
-  "changelog": "v3.1.180: TV en vivo con menos cortes: un canal que ya cerraste no le quita la señal al que estás viendo, y si una sesión prestada está ocupada por otra TV se usa otra. Si la TV sigue usando una parte vieja de la app después de actualizar, ahora un aviso explica cómo arreglarlo. En Donaciones, Mercado Pago reemplaza a PayPal.",
+  "changelog": "v3.1.181: Búsqueda nueva: teclado más simple con letras y números a la vista, resultados con carátula y título completo que siguen al bajar, y encuentra las palabras en cualquier orden (piedra harry). Las carátulas ahora cargan también al moverte con la rueda del control.",
   "releaseDate": "2026-12-25",
   "releasedAt": "2026-12-25T00:00:00Z"
 }

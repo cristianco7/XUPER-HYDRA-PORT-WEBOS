@@ -3464,214 +3464,245 @@ body,
   z-index: 10 !important;
 }
 
-/* --- 8. Search Screen: Clean Keyboard & Result Grid (10-Foot UI Scale) --- */
+/* --- 8. Search screen: keyboard and suggestions left, posters right ------- */
 #screen-search {
-  background-color: #0c0c0c !important;
+  background: #141414 !important;
 }
 
-.search-keyboard .kb-edit {
-  height: 72px !important;
-  line-height: 70px !important;
-  border-radius: 18px !important;
-  font-size: 32px !important;
-  font-weight: 700 !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  color: #ffffff !important;
-  box-sizing: border-box !important;
-  padding: 0 24px !important;
+.search-keyboard {
+  position: absolute;
+  left: 60px;
+  top: 56px;
+  width: 480px;
 }
 
-.search-keyboard .kb-edit.is-focused,
-.search-keyboard .kb-edit:focus {
-  border: 2px solid #ffffff !important;
-  background: rgba(255, 255, 255, 0.16) !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.6) !important;
-  color: #ffffff !important;
+.kb-edit {
+  display: block;
+  width: 480px;
+  height: 76px;
+  margin: 0 0 16px;
+  padding: 0 24px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: rgba(255, 255, 255, .1);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 76px;
+  text-align: left;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
-.search-keyboard .kb-edit .placeholder,
-.search-keyboard .kb-edit.is-placeholder {
-  color: #9ca3af !important;
-  font-size: 28px !important;
+.kb-edit::-webkit-input-placeholder {
+  color: rgba(255, 255, 255, .55);
 }
 
-.search-keyboard .kb-key,
-.search-keyboard .kb-action {
-  border-radius: 14px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  color: #f3f4f6 !important;
-  font-size: 34px !important;
-  font-weight: 700 !important;
-  -webkit-transition: -webkit-transform 0.15s, background 0.15s !important;
-  transition: transform 0.15s, background 0.15s !important;
-  box-sizing: border-box !important;
+.kb-row {
+  height: 76px;
+  white-space: nowrap;
+  font-size: 0;
 }
 
-.search-keyboard .kb-action.go {
-  font-size: 26px !important;
-  font-weight: 800 !important;
+.kb-key,
+.kb-action {
+  display: inline-block;
+  vertical-align: top;
+  width: 76px;
+  height: 72px;
+  margin: 0 4.8px 0 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .06);
+  color: #ffffff;
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 72px;
+  text-align: center;
+  cursor: pointer;
 }
 
-/* Eradicate duplicate PNG icon rendering in search keyboard action buttons */
-.search-keyboard .kb-action .ico,
-.search-keyboard .kb-action.switch .ico,
-.search-keyboard .kb-action.switch.is-focused .ico,
-.search-keyboard .kb-action.clear .ico,
-.search-keyboard .kb-action.clear.is-focused .ico,
-.search-keyboard .kb-action.del .ico,
-.search-keyboard .kb-action.del.is-focused .ico {
-  background-image: none !important;
-  background: transparent !important;
+.kb-key:last-child,
+.kb-action:last-child {
+  margin-right: 0;
 }
 
-.search-keyboard .kb-action .ico {
-  position: static !important;
-  display: -webkit-box !important;
-  display: flex !important;
-  -webkit-box-align: center !important;
-  align-items: center !important;
-  -webkit-box-pack: center !important;
-  justify-content: center !important;
-  width: 100% !important;
-  height: 100% !important;
+.kb-actions {
+  height: 84px;
+}
+
+.kb-action {
+  width: 156px;
+  margin-right: 6px;
+  background: rgba(255, 255, 255, .14);
+  font-size: 26px;
+}
+
+.kb-go {
+  width: 399px;
+  background: rgba(255, 255, 255, .14);
+  font-size: 26px;
+}
+
+.search-suggestions {
+  position: absolute;
+  left: 60px;
+  top: 792px;
+  width: 480px;
+  display: none;
+}
+
+.search-suggestions.is-active {
+  display: block;
+}
+
+.search-sug-chip {
+  display: block;
+  width: 480px;
+  height: 60px;
+  margin: 0 0 4px;
+  padding: 0 24px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  background: transparent;
+  color: rgba(255, 255, 255, .75);
+  font-family: inherit;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 60px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.kb-edit.is-focused,
+.kb-key.is-focused,
+.kb-action.is-focused,
+.search-sug-chip.is-focused {
+  background: rgba(255, 255, 255, .22) !important;
+  box-shadow: inset 0 0 0 3px #ffffff !important;
   -webkit-transform: none !important;
   transform: none !important;
 }
 
-.search-keyboard .kb-action.switch .ico {
-  font-size: 26px !important;
-  font-weight: 800 !important;
-  color: inherit !important;
-  line-height: 58px !important;
-  letter-spacing: 0.5px !important;
+.kb-key.is-focused,
+.kb-action.is-focused {
+  background: #e50914 !important;
+  box-shadow: none !important;
 }
 
-.search-keyboard .kb-action .ico svg {
-  width: 30px !important;
-  height: 30px !important;
-  display: block !important;
-  color: inherit !important;
-  stroke: currentColor !important;
-  fill: none !important;
+.search-hot,
+.search-results {
+  position: absolute;
+  left: 612px;
+  top: 0;
+  width: 1260px;
+  height: 1080px;
 }
 
-.search-keyboard .kb-key.is-focused,
-.search-keyboard .kb-key:hover,
-.search-keyboard .kb-action.is-focused,
-.search-keyboard .kb-action:hover {
-  background: -webkit-linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
-  background: linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
-  border: 2px solid #ffffff !important;
-  outline: none !important;
-  color: #ffffff !important;
-  font-weight: 800 !important;
-  -webkit-transform: scale(1.05) translateZ(0) !important;
-  transform: scale(1.05) translateZ(0) !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.6) !important;
-  z-index: 10 !important;
+.search-results,
+.search-hot.is-hidden {
+  display: none;
 }
 
-.search-keyboard .kb-key.space.is-focused {
-  background-color: #e50914 !important;
+.search-results.is-active {
+  display: block;
+}
+
+.search-heading {
+  position: absolute;
+  left: 8px;
+  top: 56px;
+  width: 960px;
+  color: #ffffff;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 48px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-count {
+  position: absolute;
+  right: 54px;
+  top: 56px;
+  color: rgba(255, 255, 255, .65);
+  font-size: 26px;
+  line-height: 48px;
+}
+
+.search-grid {
+  position: absolute;
+  left: 0;
+  top: 124px;
+  width: 1260px;
+  height: 956px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.search-grid::-webkit-scrollbar {
+  display: none;
+}
+
+.search-cell .s-name {
+  position: absolute;
+  left: 0;
+  top: 340px;
+  width: 222px;
+  height: 60px;
+  color: rgba(255, 255, 255, .8);
+  font-size: 24px;
+  line-height: 30px;
+  text-align: left;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.search-cell .poster.is-focused {
   border-color: #ffffff !important;
+  box-shadow: 0 0 0 4px #ffffff !important;
 }
 
-.search-keyboard .kb-feedback {
-  border-radius: 14px !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  font-size: 26px !important;
-  font-weight: 600 !important;
-  color: #9ca3af !important;
-  line-height: 65px !important;
+.search-empty {
+  position: absolute;
+  left: 8px;
+  top: 340px;
+  width: 1200px;
+  display: none;
+  text-align: center;
 }
 
-.search-keyboard .kb-feedback.is-focused,
-.search-keyboard .kb-feedback:hover {
-  background: rgba(255, 255, 255, 0.22) !important;
-  border: 2px solid #ffffff !important;
-  outline: none !important;
-  color: #ffffff !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 6px 18px rgba(0, 0, 0, 0.7) !important;
+.search-empty.is-active {
+  display: block;
 }
 
-/* Search Hot & Suggestions */
-.search-hot-title {
-  font-size: 34px !important;
-  font-weight: 800 !important;
-  color: #ffffff !important;
-  border-left: 5px solid #e50914 !important;
-  padding-left: 14px !important;
-  line-height: 38px !important;
+.search-empty-title {
+  color: #ffffff;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 48px;
 }
 
-.search-hot-refresh {
-  height: 48px !important;
-  line-height: 44px !important;
-  border-radius: 24px !important;
-  padding: 0 26px !important;
-  width: auto !important;
-  font-size: 22px !important;
-  font-weight: 700 !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  color: #ffffff !important;
-  cursor: pointer !important;
-  outline: none !important;
-  box-sizing: border-box !important;
-  transition: all 0.15s ease !important;
+.search-empty-hint {
+  width: 820px;
+  margin: 16px auto 0;
+  color: rgba(255, 255, 255, .65);
+  font-size: 26px;
+  line-height: 38px;
 }
 
-.search-hot-refresh.is-focused,
-.search-hot-refresh:hover {
-  background: -webkit-linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
-  background: linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
-  border: 2px solid #ffffff !important;
-  outline: none !important;
-  color: #ffffff !important;
-  -webkit-transform: scale(1.05) translateZ(0) !important;
-  transform: scale(1.05) translateZ(0) !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.6) !important;
-}
-
-.search-hot-total {
-  font-size: 24px !important;
-  font-weight: 700 !important;
-  color: #9ca3af !important;
-}
-
-.search-hot-total span {
-  color: #e50914 !important;
-  font-weight: 800 !important;
-}
-
-.search-sug-chip {
-  height: 50px !important;
-  line-height: 46px !important;
-  border-radius: 25px !important;
-  padding: 0 24px !important;
-  font-size: 22px !important;
-  font-weight: 700 !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  color: #e5e7eb !important;
-  cursor: pointer !important;
-  outline: none !important;
-  box-sizing: border-box !important;
-}
-
-.search-sug-chip.is-focused,
-.search-sug-chip:hover {
-  background: -webkit-linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
-  background: linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
-  border: 2px solid #ffffff !important;
-  outline: none !important;
-  color: #ffffff !important;
-  -webkit-transform: scale(1.05) translateZ(0) !important;
-  transform: scale(1.05) translateZ(0) !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.6) !important;
+.search-empty.is-searching .search-empty-hint {
+  display: none;
 }
 
 /* --- 9. In-Player menu: one row of buttons under the progress bar --------- */
@@ -5443,14 +5474,6 @@ body.is-focused {
 
 
 /* is-focused: cursor D-Pad presente: SIEMPRE borde blanco nítido que respeta curvatura */
-.kb-edit.is-focused,
-.kb-edit:focus {
-  border: 2px solid #ffffff !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(0, 0, 0, 0.7) !important;
-  background: rgba(255, 255, 255, 0.18) !important;
-  color: #ffffff !important;
-}
-
 /* --- Bento Mosaic & Cards: Dark Fidelity Premium UI Scale --- */
 .bento {
   border-radius: 18px !important;

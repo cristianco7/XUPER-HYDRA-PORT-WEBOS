@@ -28,7 +28,7 @@ function pressPlay(video, opts) {
   const calls = [];
   const classList = { add() {}, remove() {} };
   const movie = { id: "movie", title: "Movie" };
-  const context = {
+  const context = { ROOMY: false,
     X: { screen: "detail", playerItem: movie, playerEpisode: null, streamMode: opts.mode || "normal", streamError: opts.error || "" },
     gr: opts.playing || "", detailModeItem: opts.toggled ? movie : null, kr: (u) => /:8787\/[st]\//.test(u), sr: () => calls.push("switch"),
     Ce: { classList }, Se: null, xe: video, movie, vodUserPaused: true,
@@ -67,7 +67,7 @@ test("the page button marks the movie whose mode was changed", () => {
 const relayHelpers = slice("function xRelayUrl(base, startAt, extra) {", "function _r() {");
 
 function openRelay(url, position) {
-  const context = { url, position, vodAacForced: false, X: { resumePosition: position }, jr() {}, ai: String, setResumePosition: (p) => { context.X.resumePosition = p; } };
+  const context = { ROOMY: false, url, position, vodAacForced: false, X: { resumePosition: position }, jr() {}, ai: String, setResumePosition: (p) => { context.X.resumePosition = p; } };
   const result = vm.runInNewContext(
     relayHelpers + "(function (o, s) {" + slice("if (/127\\.0\\.0\\.1:8787\\/", "if (xLastResolve)") + "return o; })(url, position)",
     context
@@ -84,7 +84,7 @@ test("Smooth Mode resumes the saved position in both containers", () => {
 
 test("changing mode while playing keeps one start position", () => {
   const switchMode = (resolved, currentTime) => {
-    const context = {
+    const context = { ROOMY: false,
       xe: { currentTime }, br: "", Cr: 0, X: { playerItem: {} }, Xi: 0, vodAacForced: false, xSmoothSeekRestart: 0, opened: [],
       zr() {}, jr() {}, Qr: (item, done) => done(resolved), kr: (u) => /:8787\//.test(u), Gr: (u) => context.opened.push(u),
     };
@@ -102,7 +102,7 @@ const NEW = "https://new.example" + ID;
 
 function posterContext({ stored, images = [], proxy } = {}) {
   const storage = { xuper_image_origin_v1: stored };
-  const context = {
+  const context = { ROOMY: false,
     storage, proxied: [],
     localStorage: { getItem: (k) => storage[k] || null, setItem: (k, v) => { storage[k] = v; } },
     document: { querySelectorAll: () => images },

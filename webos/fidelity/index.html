@@ -6,9 +6,9 @@
      1920px design canvas; app.js scales that canvas to the actual display. -->
 <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Xuper Port webOS</title>
-<link rel="stylesheet" href="css/style.css?v=3.1.180">
-<link rel="stylesheet" href="css/ui-refresh.css?v=3.1.180">
-<link rel="stylesheet" href="css/clean.css?v=3.1.180">
+<link rel="stylesheet" href="css/style.css?v=3.1.181">
+<link rel="stylesheet" href="css/ui-refresh.css?v=3.1.181">
+<link rel="stylesheet" href="css/clean.css?v=3.1.181">
 <!-- webOS 1.0-3.5 polyfills for legacy WebKit / Chromium -->
 <script>
 if (typeof Symbol === 'undefined') {
@@ -102,7 +102,7 @@ if (!Array.prototype.findIndex) {
   <section id="screen-welcome" class="screen is-active">
     <div class="welcome-logo"><img src="images/logo-mark.png" alt="Xuper Port webOS"></div>
     <div class="welcome-name">Xuper Port webOS</div>
-    <div class="welcome-version">v3.1.180</div>
+    <div class="welcome-version">v3.1.181</div>
     <div class="welcome-loading"><img id="welcome-loading-img" alt="" src="assets/original/welcome/img_welcome_loading1.png"></div>
     <div class="welcome-free">100% GRATIS · Prohibida su venta · Grupo oficial: t.me/+9f4I_N2BqddkZGYx</div>
   </section>
@@ -141,20 +141,18 @@ if (!Array.prototype.findIndex) {
        ============================================================ -->
   <section id="screen-search" class="screen">
     <div class="search-keyboard" id="search-keyboard"></div>
+    <div class="search-suggestions" id="search-suggestions"></div>
     <div class="search-hot" id="search-hot">
-      <div class="search-hot-title">Búsqueda popular</div>
-      <div class="search-hot-refresh">Actualizar</div>
-      <div class="search-hot-total">Total: <span>10</span></div>
+      <div class="search-heading">Títulos populares</div>
       <div class="search-grid" id="search-hot-grid"></div>
     </div>
     <div class="search-results" id="search-results">
-      <div class="search-nav" id="search-nav"></div>
-      <div class="search-suggestions" id="search-suggestions"></div>
+      <div class="search-heading" id="search-title"></div>
+      <div class="search-count" id="search-count"></div>
       <div class="search-grid" id="search-result-grid"></div>
       <div class="search-empty" id="search-empty">
-        <div class="search-empty-title">No hay resultados</div>
-        <div class="search-empty-hint h1">1. Intente nuevamente usando el nombre de la película, serie, director o actor para obtener un resultado más preciso.</div>
-        <div class="search-empty-hint h2">2. Para buscar canales en vivo, vaya a canales en vivo en modo de pantalla completa</div>
+        <div class="search-empty-title" id="search-empty-title"></div>
+        <div class="search-empty-hint">Prueba con menos letras, otra palabra o el título original. Los canales se buscan desde TV en vivo.</div>
       </div>
     </div>
   </section>
@@ -488,6 +486,6 @@ if (!Array.prototype.findIndex) {
 <script src="config/api.js"></script>
 <!-- Marca de agua de distribución: lo genera tools/build-ipk.ps1 -Channel. -->
 <script src="js/build-channel.js"></script>
-<script src="js/app.js?v=3.1.180"></script>
+<script src="js/app.js?v=3.1.181"></script>
 </body>
 </html>
