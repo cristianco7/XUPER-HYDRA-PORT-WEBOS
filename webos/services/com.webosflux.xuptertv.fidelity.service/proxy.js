@@ -163,6 +163,29 @@ function noteRenewal(before, err, fresh) {
    caduca o queda bloqueado a los ~40-60 s). La URL del proxy no cambia: se
    actualiza la entrada del token para que manifiesto y segmentos sigan
    usando la misma ruta del reproductor. */
+/* Turnos de TV en vivo. Abrir un canal anula la credencial del anterior; si este
+   todavia recibe pedidos y renueva, le corta la senal al que esta en pantalla.
+   El turno se toma al pedir el canal, asi una respuesta tardia no gana. */
+var LIVE_TURN_WAIT_MS = 1e4,
+  liveTurns = 0,
+  liveTopTurn = 0,
+  livePending = null;
+function liveTurn() {
+  livePending = { turn: ++liveTurns, at: Date.now() };
+  return liveTurns;
+}
+function liveTurnFailed(turn) {
+  livePending && livePending.turn === turn && (livePending = null);
+}
+function liveReplaced(entry) {
+  if (!entry || !entry.turn) return !1;
+  return (
+    entry.turn < liveTopTurn ||
+    (!!livePending &&
+      entry.turn < livePending.turn &&
+      Date.now() - livePending.at < LIVE_TURN_WAIT_MS)
+  );
+}
 function refreshLiveToken(r, n, cb) {
   var entry = tokens[n] || r,
     sign = (r && r.sign) || (entry && entry.sign);
@@ -262,7 +285,7 @@ function normalizeBackups(e) {
   }
   return t;
 }
-function add(e, t, r, n, o, live, is247, sign, tsExt) {
+function add(e, t, r, n, o, live, is247, sign, tsExt, turn) {
   var bList = normalizeBackups(o);
   if (live && e && bList.length) {
     var hasPrimary = !1;
@@ -290,9 +313,14 @@ function add(e, t, r, n, o, live, is247, sign, tsExt) {
       is247: !!is247,
       tsExt: !!tsExt,
       manifestCount: 0,
+      turn: turn || 0,
       at: Date.now(),
     };
   remember(s, a);
+  if (turn) {
+    liveTopTurn = Math.max(liveTopTurn, turn);
+    livePending && livePending.turn <= turn && (livePending = null);
+  }
   if (live) stats.live.kind = (sign && sign.info && sign.info.kind) || "";
   var i = urlmod.parse(e || "");
   if (i.hostname && !dnsx.isIpv4(i.hostname) && !a.resolvedIp) {
@@ -1451,7 +1479,9 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
             );
           if (isServerErr || isDeadManifest)
             noteLiveDown(r, o, reqHost, sentAt, usedSkew, "");
-          if (isAuthErr || isServerErr || isDeadManifest) {
+          var replaced = isAuthErr && r.isLive && liveReplaced(tokens[n]);
+          if (replaced) stats.live.replaced = (stats.live.replaced || 0) + 1;
+          if (!replaced && (isAuthErr || isServerErr || isDeadManifest)) {
             /* Otra peticion ya renovo la sesion mientras esta viajaba con la
                firma anterior: se usa esa renovacion. Pedir otra al portal
                abriria una sesion mas y podria invalidar la recien creada. */
@@ -2124,6 +2154,8 @@ function baseUrl() {
 module.exports = {
   start: start,
   add: add,
+  liveTurn: liveTurn,
+  liveTurnFailed: liveTurnFailed,
   addSubtitle: addSubtitle,
   base64Url: base64Url,
   baseUrl: baseUrl,

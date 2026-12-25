@@ -2742,6 +2742,41 @@ var liveResolveCache = {},
   LIVE_RESOLVE_CACHE_MS = 12e4,
   liveRotations = {},
   carriedLiveSeed = null;
+/* El CDN solo respeta la credencial mas nueva de cada sesion. Si otra TV usa la
+   misma semilla, las dos se cortan por turnos: tras varias renovaciones seguidas
+   se pasa a otra semilla, con un limite para no saltar sin fin. */
+var LIVE_CROWD_MS = 6e4,
+  LIVE_CROWD_RENEWALS = 3,
+  LIVE_SWAP_MS = 6e5,
+  LIVE_SWAP_MAX = 2,
+  liveRenewals = [],
+  liveSwaps = [],
+  crowdedSeeds = {};
+function leaveCrowdedSeed() {
+  var now = Date.now();
+  if (session.manual || !session.usesSeed || !session.seed) {
+    liveRenewals = [];
+    return;
+  }
+  liveRenewals.push(now);
+  liveRenewals = liveRenewals.filter(function (at) {
+    return now - at < LIVE_CROWD_MS;
+  });
+  if (liveRenewals.length < LIVE_CROWD_RENEWALS) return;
+  liveSwaps = liveSwaps.filter(function (at) {
+    return now - at < LIVE_SWAP_MS;
+  });
+  if (liveSwaps.length >= LIVE_SWAP_MAX) return;
+  if (!liveSwaps.length) crowdedSeeds = {};
+  crowdedSeeds[seedIdentity(session.seed)] = !0;
+  var next = pickSeed(crowdedSeeds);
+  if (!next) return;
+  liveSwaps.push(now);
+  liveRenewals = [];
+  carriedLiveSeed = null;
+  adoptSeed(next);
+  console.log("[magis] semilla compartida en uso por otra TV; se cambia por otra");
+}
 function firstCall(e, r) {
   var t = 0;
   !(function n(s) {
@@ -2796,7 +2831,8 @@ function liveCdnsOf(e) {
   }
   return t;
 }
-function resolveLive(e, r, force) {
+function resolveLive(e, r, force, renewal) {
+  renewal && leaveCrowdedSeed();
   var t = liveResolveCache[e];
   if (!force && t && Date.now() - t.at < LIVE_RESOLVE_CACHE_MS)
     return setTimeout(function () {
@@ -2973,8 +3009,10 @@ function resolveLive(e, r, force) {
                   e
               ),
             };
-            ((liveResolveCache[e] = { at: Date.now(), stream: v }),
-              pruneCache(liveResolveCache, 40, LIVE_RESOLVE_CACHE_MS),
+            /* Esta credencial anula las anteriores: guardar las de otros
+               canales haria que volver a ellos empezara con un 409. */
+            ((liveResolveCache = {}),
+              (liveResolveCache[e] = { at: Date.now(), stream: v }),
               r(null, v));
           })(l);
         });
