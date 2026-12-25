@@ -614,6 +614,7 @@ function startHttpApi() {
       }
 
       var resolveMagis = function (targetCode) {
+        var turn = proxy.liveTurn();
         /* Firma de vivo con renovación real: si el CDN sigue en 409 tras
            re-firmar, proxy.js llama a sign.refresh y aquí se pide una sesión
            nueva al portal (force=true) con URL, cabeceras y firma frescas. */
@@ -640,13 +641,17 @@ function startHttpApi() {
                 sign: buildLiveSign(fresh.sign, refreshLive),
               });
             },
+            true,
             true
           );
         };
         magis.resolveLive(
           targetCode,
           function (r2, a2) {
-            if (r2) return fail(e, r2);
+            if (r2) {
+              proxy.liveTurnFailed(turn);
+              return fail(e, r2);
+            }
             var s = urlmod.parse(a2.url || "").hostname || "";
             dnsx.resolve(s, function (r3, s3) {
               var t = (s3 && s3.ips && s3.ips[0]) || "";
@@ -664,7 +669,8 @@ function startHttpApi() {
                   !0,
                   is247,
                   liveSign,
-                  !!r.tsExt
+                  !!r.tsExt,
+                  turn
                 );
                 a2.proxyPath = proxy.baseUrl() + "/media/" + s4 + "/stream.m3u8";
                 a2.isHls = !0;

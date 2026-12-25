@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.179";
+  var APP_VERSION = "3.1.180";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -1238,7 +1238,7 @@
       {
         id: "donations",
         label: "Donaciones",
-        desc: "Apoyá el proyecto (Binance, PayPal, Bre-B)",
+        desc: "Apoyá el proyecto (Binance, Mercado Pago, Bre-B)",
         group: "Aplicación",
       },
       {
@@ -5850,7 +5850,69 @@
       onClose: clearFreshAlerts
     });
   }
+  /* Tras actualizar, algunas TV (webOS 3.x) dejan corriendo el servicio viejo:
+     la pantalla es nueva pero el catálogo y el video fallan. Solo se arregla
+     cortando la corriente. Se comprueba dos veces porque el servicio puede
+     estar reiniciándose. */
+  function serviceIsOlder(version) {
+    return /^\d+\.\d+/.test(String(version || "")) && ia(version, APP_VERSION) < 0;
+  }
+  function checkStaleService() {
+    var ask = function (delay, next) {
+      setTimeout(function () {
+        P(
+          "ping",
+          {},
+          function (err, d) {
+            !err && d && serviceIsOlder(d.version) && next(d.version);
+          },
+          2e4
+        );
+      }, delay);
+    };
+    ask(15e3, function () {
+      ask(2e4, openStaleServiceDialog);
+    });
+  }
+  function openStaleServiceDialog(version) {
+    if ("home" !== X.screen || document.hidden || !window.DialogManager || window.DialogManager.isOpen()) {
+      setTimeout(function () {
+        openStaleServiceDialog(version);
+      }, 1e4);
+      return;
+    }
+    var el = e("div", "dialog-donaciones-overlay dialog-alerts"),
+      box = e("div", "alerts-box"),
+      close = e("button", "tg-btn tg-btn-secondary focusable alerts-close", "Entendido");
+    box.appendChild(e("div", "alerts-title", "Falta un paso para terminar la actualización"));
+    [
+      "La app ya es la " + APP_VERSION + ", pero la TV sigue usando una parte de la versión " + version + ". Por eso pueden fallar el catálogo, los canales y las películas.",
+      "1. Desenchufá la TV de la corriente (apagarla con el control no alcanza).",
+      "2. Esperá 30 segundos, enchufala y abrí XuperTV.",
+      "Si este aviso vuelve a aparecer, desinstalá la app e instalala de nuevo."
+    ].forEach(function (text) {
+      box.appendChild(e("div", "alerts-step", text));
+    });
+    close._activate = function () {
+      window.DialogManager.close("staleServiceDialog");
+    };
+    close.onclick = close._activate;
+    box.appendChild(close);
+    el.appendChild(box);
+    t("dialog-donaciones").parentNode.appendChild(el);
+    window.DialogManager.open("staleServiceDialog", el, {
+      returnFocus: X.focus,
+      initialFocus: close,
+      fallbackFocus: function () {
+        return X.focus || firstFocusable();
+      },
+      onClose: function () {
+        el.parentNode && el.parentNode.removeChild(el);
+      }
+    });
+  }
   function scheduleStartNotices() {
+    checkStaleService();
     scheduleAlerts();
     /* Primero el canal oficial; recién al cerrarlo se ofrece el aviso de
        donaciones. Si Telegram ya se vio, las donaciones salen directo. */
@@ -10227,6 +10289,8 @@
                     n = e.hosts || [];
                   (t.push("REPORTE DE SOPORTE XUPERTV"),
                     t.push("Versión: " + (e.version || "desconocida")),
+                    serviceIsOlder(e.version) &&
+                    t.push("SERVICIO DESACTUALIZADO: la app es " + APP_VERSION + "; desenchufar la TV 30 segundos"),
                     Xa.reason && t.push("Qué pasó: " + Xa.reason),
                     t.push(
                       "Pantalla: " +
@@ -11371,7 +11435,8 @@
         " | misma sesion " +
         (live.sameSession || 0) +
         " | misma credencial CDN " +
-        (live.sameToken || 0)
+        (live.sameToken || 0) +
+        (live.replaced ? " | rechazos de un canal ya cerrado " + live.replaced : "")
       );
     var secs = function (v) {
       return "number" == typeof v ? (v > 0 ? "+" : "") + v + "s" : "?";

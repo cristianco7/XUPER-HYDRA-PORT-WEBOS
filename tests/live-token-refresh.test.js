@@ -38,6 +38,21 @@ test("in-flight segments reuse a session renewed by another request", () => {
   );
 });
 
+test("a replaced channel does not renew over the channel on screen", () => {
+  const run = spawnSync(
+    process.execPath,
+    [path.join(__dirname, "live-replaced-channel-scenario.js")],
+    { encoding: "utf8", timeout: 20000 }
+  );
+  assert.equal(run.status, 0, "scenario failed:\n" + (run.stderr || "") + (run.stdout || ""));
+});
+
+test("only the newest live credential is kept for reuse", () => {
+  const source = fs.readFileSync(path.join(serviceDir, "magis.js"), "utf8");
+  const at = source.lastIndexOf("liveResolveCache[e] = {");
+  assert.match(source.slice(at - 60, at), /liveResolveCache = \{\}/);
+});
+
 test("resolveLive wires sign.refresh to a forced portal re-resolve", () => {
   const source = fs.readFileSync(path.join(serviceDir, "index.js"), "utf8");
   const handlers = {};
@@ -83,6 +98,8 @@ test("resolveLive wires sign.refresh to a forced portal re-resolve", () => {
       return "tok123";
     },
     baseUrl: function () { return "http://127.0.0.1:1"; },
+    liveTurn: function () { return 1; },
+    liveTurnFailed: function () {},
   };
   const dnsxStub = {
     resolve: function (host, cb) { cb(null, { ips: ["1.2.3.4"] }); },

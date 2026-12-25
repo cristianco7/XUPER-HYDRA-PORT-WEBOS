@@ -35,6 +35,7 @@ function loadMagis(files = {}) {
     module.exports.__test = {
       setPost: function (f) { post = f; },
       carry: function (s) { carriedLiveSeed = { seed: s, at: Date.now() }; },
+      adopt: adoptSeed,
     };`;
   const module = { exports: {} };
   new Function("require", "module", "exports", "__dirname", "setTimeout", "setInterval", "console", source + hook)(
@@ -129,4 +130,35 @@ test("the support report prints the 409 diagnosis", () => {
       "RECHAZOS: hace 5s m3u8 cdn.test c=409 renovada firma=+30s reloj=-4s (busy)",
     ]
   );
+});
+
+// Answers like the portal so resolveLive succeeds.
+const portal = (path, _body, cb) =>
+  /startPlayLive/.test(path)
+    ? cb(null, { liveAddressList: [{ playCode: "p", license: "l" }] })
+    : cb(null, { cdn_list: [{ tag: "live", url_list: [{ sign_type: "cfl", main_addr: "cdn.test", url: "token=" + "a".repeat(32) }] }] });
+
+test("a borrowed session that keeps colliding is changed, with a limit", async () => {
+  const { magis, seeds } = loadMagis();
+  magis.__test.adopt(seeds[0]);
+  magis.__test.setPost(portal);
+  const renew = () => new Promise((done) => magis.resolveLive("ch1", () => done(magis.session.userId), true, true));
+  assert.equal(await renew(), "seed1");
+  assert.equal(await renew(), "seed1");
+  const second = await renew();
+  assert.notEqual(second, "seed1", "the third renewal in a minute changes seed");
+  const used = new Set(["seed1", second]);
+  for (let i = 0; i < 12; i++) used.add(await renew());
+  assert.equal(used.size, 3, "every seed is tried once, never in a loop");
+});
+
+test("opening channels or using the TV's own session never changes seed", async () => {
+  const { magis, seeds } = loadMagis();
+  magis.__test.setPost(portal);
+  magis.__test.adopt(seeds[0]);
+  for (let i = 0; i < 6; i++) await resolveLive(magis);
+  assert.equal(magis.session.userId, "seed1");
+  magis.setManualSession(own);
+  for (let i = 0; i < 6; i++) await new Promise((done) => magis.resolveLive("ch1", done, true, true));
+  assert.equal(magis.session.userId, "me");
 });
