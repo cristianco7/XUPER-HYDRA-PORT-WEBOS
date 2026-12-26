@@ -682,6 +682,7 @@ function qnHarness(options) {
   };
   const clock = { now: 1700000000000 };
   const harness = {
+    sleepMinutes: 0,
     next: null,
     reconnects: 0,
     advances: 0,

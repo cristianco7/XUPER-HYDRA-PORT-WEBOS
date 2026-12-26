@@ -12,7 +12,7 @@ function slice(from, to) {
   assert.ok(start >= 0 && end > start, "missing block: " + from);
   return app.slice(start, end);
 }
-const IDS = ["episodes", "config", "screen", "mode", "next"].map((n) => "psv-btn-" + n);
+const IDS = ["episodes", "config", "screen", "mode", "sleep", "next"].map((n) => "psv-btn-" + n);
 function menu(extra) {
   const nodes = {}, log = [];
   const node = (id) => nodes[id] || (nodes[id] = { id, style: {}, textContent: "" });
@@ -24,21 +24,22 @@ function menu(extra) {
     Tn: (item, smooth) => { c.X.streamMode = smooth ? "smooth" : "normal"; log.push("mode " + smooth); }, sr: () => log.push("restart"),
     xAspectModes: () => ["cover", "contain", "16-9", "4-3"],
     Zn: (mode, keep) => { c.tn = mode; log.push("screen " + mode + " " + keep); }, Bn: () => log.push("episodes"), er: () => log.push("audio"),
-    Xn: (e) => log.push("play " + e.id), xNextEpisode: () => ({ id: "b" }), xUpdateVodModeBadge() {},
+    Xn: (e) => log.push("play " + e.id), xNextEpisode: () => ({ id: "b" }), xUpdateVodModeBadge() {}, showSleepLabels() {}, nextSleep: () => log.push("sleep"),
   }, extra);
   vm.runInNewContext(slice("function xMenuSmooth() {", "function Vn(e) {"), c);
   c.xMenuBind(); c.xMenuRefresh();
   return Object.assign(c, { log, node, visible: () => IDS.filter((id) => node(id).style.display !== "none").map((id) => id.slice(8)) });
 }
 test("one row of buttons: series show episodes and next, movies do not", () => {
-  assert.deepEqual(menu().visible(), ["episodes", "config", "screen", "mode", "next"]);
-  assert.deepEqual(menu({ x: () => false, xNextEpisode: () => null }).visible(), ["config", "screen", "mode"]);
-  assert.deepEqual(menu({ xNextEpisode: () => null }).visible(), ["episodes", "config", "screen", "mode"]);
+  assert.deepEqual(menu().visible(), ["episodes", "config", "screen", "mode", "sleep", "next"]);
+  assert.deepEqual(menu({ x: () => false, xNextEpisode: () => null }).visible(), ["config", "screen", "mode", "sleep"]);
+  assert.deepEqual(menu({ xNextEpisode: () => null }).visible(), ["episodes", "config", "screen", "mode", "sleep"]);
 });
 test("each button does its own thing", () => {
   const c = menu();
   c.node("psv-btn-episodes")._activate(); c.node("psv-btn-config")._activate(); c.node("psv-btn-next")._activate();
-  assert.deepEqual(c.log, ["episodes", "audio", "play b"]);
+  c.node("psv-btn-sleep")._activate();
+  assert.deepEqual(c.log, ["episodes", "audio", "play b", "sleep", "timer"]);
 });
 test("Modo Fluido switches on and off and restarts playback", () => {
   const c = menu(), label = () => c.node("psv-mode-label").textContent;
@@ -60,7 +61,8 @@ test("arrows stay in the row, skip hidden buttons, and up goes to search", () =>
   const c = menu({ xNextEpisode: () => null });
   const go = (id, dir) => { c.log.length = 0; assert.equal(c.node("psv-btn-" + id)._onMove(dir), true); return c.log.slice(); };
   assert.deepEqual(go("episodes", "right"), ["focus psv-btn-config"]);
-  assert.deepEqual(go("mode", "right"), []);
+  assert.deepEqual(go("mode", "right"), ["focus psv-btn-sleep"]);
+  assert.deepEqual(go("sleep", "right"), []);
   assert.deepEqual(go("episodes", "left"), []);
   assert.deepEqual(go("config", "down"), []);
   assert.deepEqual(go("config", "up"), ["close true", "search"]);

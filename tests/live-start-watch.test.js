@@ -41,7 +41,8 @@ function video() {
 function player(version) {
   var box = {
     X: { playerMode: 'live', screen: 'player', channel: 0, streamError: '' }, F: [{ name: 'A' }],
-    xe: video(), logs: [], reloads: 0, status: '', stored: {},
+    xe: video(), logs: [], reloads: 0, status: '', stored: {}, failed: 0,
+    liveChannelFailed: function () { box.failed++; }, noteChannelUp: function () {},
     liveStallTimer: null, liveWatchSample: 0, liveUserPaused: false, liveStallRetries: 0,
     navigator: { userAgent: version < 3 ? 'Web0S Safari/537' : 'Web0S Chrome/79.0' },
     xWebosVersion: function () { return version; }
@@ -82,6 +83,7 @@ test('a channel that never starts is reloaded twice and then explained', functio
   assert.match(box.status, /no responde/i);
   assert.equal(box.liveNoStart, true, 'later player events must not cover the message');
   assert.equal(box.logs.filter(function (e) { return /^nostart/.test(e); }).length, 1);
+  assert.equal(box.failed, 1, 'the channel is marked once');
   assert.equal(box.liveTsExt, 0, 'newer TVs never change the address format');
 });
 

@@ -6976,3 +6976,142 @@ body.is-focused {
 .player-channels .pc-recent {
   width: 100% !important;
 }
+
+/* --- Mi lista: todas las fichas se alcanzan bajando ----------------------- */
+.history-grid {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.history-grid::-webkit-scrollbar {
+  display: none;
+}
+
+/* --- Canales públicos sin señal ------------------------------------------- */
+.live-row.is-dead .row-icon,
+.live-row.is-dead .row-name,
+.pc-row.is-dead .ic,
+.pc-row.is-dead .nm {
+  opacity: .5;
+}
+.live-row .row-dead,
+.player-channels .pc-row .row-dead {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-left: 12px;
+  font-size: 24px;
+  line-height: 40px;
+  color: #ff8a80;
+}
+.twin-text {
+  margin: 0 0 32px;
+  font-size: 28px;
+  line-height: 40px;
+  color: rgba(255, 255, 255, .8);
+}
+.tg-btn.twin-go {
+  background: #e50914;
+  margin-right: 20px;
+}
+
+/* --- Temporizador para dormir --------------------------------------------- */
+.key-green {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #2ecc40;
+  vertical-align: middle;
+}
+.sleep-notice {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 70px;
+  z-index: 9000;
+  padding: 22px 36px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .88);
+  color: #ffffff;
+  font-size: 30px;
+  line-height: 40px;
+  white-space: nowrap;
+  -webkit-transform: translateX(-50%);
+  transform: translateX(-50%);
+}
+.sleep-screen {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  z-index: 9001;
+  background: #000000;
+  color: #4a4a4a;
+  font-size: 28px;
+  line-height: 1080px;
+  text-align: center;
+}
+
+/* --- Clave de contenido adulto -------------------------------------------- */
+.dg-btn.pin-change {
+  position: absolute;
+  left: 80px;
+  top: 486px;
+  width: 320px;
+  height: 68px;
+}
+.pl-note.pin-note {
+  top: 578px;
+}
+.pin-box {
+  width: 640px;
+  text-align: center;
+}
+.pin-dots {
+  font-size: 52px;
+  line-height: 64px;
+  letter-spacing: 22px;
+  color: #ffffff;
+}
+.pin-error {
+  height: 40px;
+  font-size: 26px;
+  line-height: 40px;
+  color: #ff8a80;
+}
+.pin-pad {
+  width: 504px;
+  margin: 12px auto 0;
+}
+.pin-key {
+  display: inline-block;
+  width: 152px;
+  height: 84px;
+  margin: 6px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  box-sizing: border-box;
+  background: #2b2b2b;
+  color: #ffffff;
+  font-size: 34px;
+  line-height: 80px;
+  vertical-align: top;
+}
+.pin-key.is-word {
+  font-size: 26px;
+}
+.pin-key.is-focused {
+  border-color: #ffffff;
+  background: #e50914;
+}
+.sp-switch.adult-switch {
+  left: 80px;
+  top: 326px;
+}
+/* El título de Subtítulos se montaba sobre la fila de Audio preferido. */
+.sp-subtitle-h,
+.sp-switch {
+  top: 538px;
+}

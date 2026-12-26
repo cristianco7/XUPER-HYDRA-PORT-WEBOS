@@ -267,6 +267,19 @@ Los controles de navegación de canales en vivo, el sistema de favoritos y el ca
    - Está prohibido simplificar, desactivar o eliminar esta normalización, y también
      sustituirla por seeks, recortes de `currentTime` o reinicios de reproducción.
 
+5. **Canales públicos, señal alternativa y arranque en vivo (autorizado 2026-12-26 con "modificar TV en vivo" y "modificar reproducción"):**
+   - Un canal público (M3U) que falla se guarda en ese televisor con la marca **"Sin señal"**
+     y pasa al final de la lista durante 1, 3 y luego 7 días. Conserva su número y se puede abrir igual;
+     si vuelve a dar video, la marca se borra. Tres canales distintos fallando seguidos no marcan nada: es la conexión.
+   - Si existe otra señal del mismo canal se ofrece un aviso, una sola vez por canal. **Nunca se cambia de señal sin que
+     el espectador lo elija.** Con el aviso abierto el control maneja solo el aviso (`twinKey`).
+   - `parseM3u` conserva `http-user-agent` / `http-referrer` y `resolveLive` los envía al proxy (`streamHeaders`).
+   - "Al abrir la app: Último canal" viene **apagado** y se cancela con cualquier tecla.
+6. **Temporizador para dormir y clave +18:**
+   - Tecla verde o botón "Dormir": 30, 60, 90 minutos o al terminar el episodio. Avisa un minuto antes, detiene el
+     video sin hacer seek y no pasa al siguiente episodio.
+   - Mostrar el contenido +18 pide la clave de 4 números; ocultarlo no la pide.
+
 ### Contrato obligatorio del Carrusel de Películas y Series (Estilo Netflix):
 1. **Rieles horizontales de catálogo (`.catalog-rail`):**
    - Las filas de categorías populares, películas, series y crimen deben renderizarse en contenedores horizontales con scroll oculto (`.catalog-rail`), cargando todas las tarjetas correspondientes sin recortes arbitrarios.

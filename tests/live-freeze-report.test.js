@@ -20,7 +20,7 @@ function live() {
   var box = {
     X: { playerMode: 'live', screen: 'player', channel: 0, streamError: '' },
     F: [{ name: 'CHV HD' }], document: { hidden: false },
-    liveUserPaused: false, liveLogBuf: [], liveLogTimer: 1,
+    liveUserPaused: false, liveLogBuf: [], liveLogTimer: 1, liveFrozenTotal: 0, offerLiveTwin: function () {},
     xe: {
       readyState: 4, paused: false, networkState: 2,
       buffered: { length: 1, start: function () { return 0; }, end: function () { return 30; } },

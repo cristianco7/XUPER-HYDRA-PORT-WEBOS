@@ -26,7 +26,7 @@ function harness(extra) {
     jr: (m) => notes.push(m), Hr: () => 1462, Vr: () => c.xe.currentTime, setResumePosition() {}, showLoadingBackdrop() {}, Gn() {}, Hn() {},
     xRealDurations: { a: 1462 }, xDurationKey: (i, e) => String((e && e.id) || i.id), xLoadArt: (u, w, done) => done(u),
     xPlayerHeading: (i, e) => ({ title: "One Piece", sub: "Temporada 1 · Episodio " + e.number }),
-    DialogManager: { isOpen: () => false }, console: { log() {}, warn() {} }, Date,
+    DialogManager: { isOpen: () => false }, sleepMinutes: 0, sleepNow: () => played.push("sleep"), console: { log() {}, warn() {} }, Date,
   }, extra);
   vm.runInNewContext(slice('var autoNextKey = "",', "function Jn("), c);
   c.chapterLoadedAt = 1;
@@ -82,4 +82,10 @@ test("the card is wired to keys, time and cleanup", () => {
   assert.match(slice("function zr(skipAbort) {", "vodLoaded = null;"), /xNextCardHide\(\)/);
   assert.doesNotMatch(html + app, /player-next-(image|title)/, "the card has only the notice and its buttons");
   assert.match(html, /id="player-next"[\s\S]*Ver ahora[\s\S]*Cancelar/);
+});
+test("sleeping at the end of the episode stops instead of advancing", () => {
+  const c = harness({ sleepMinutes: -1 });
+  c.xNextCardUpdate(1455); assert.equal(c.shown(), false);
+  c.xe.currentTime = 1461; c.Qn();
+  assert.deepEqual(c.played, ["sleep"]);
 });
