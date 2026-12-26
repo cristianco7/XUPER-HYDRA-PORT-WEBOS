@@ -43,6 +43,9 @@ jobs:
       - name: Conectar Cloudflare WARP (evita bloqueo de IP datacenter de Azure)
         id: warp
         uses: fscarmen/warp-on-actions@v1.4
+        # WARP a veces no termina de conectar: sin este limite se comia los 30 min
+        # del trabajo y el pool no se renovaba.
+        timeout-minutes: 3
         with:
           mode: wireguard
           stack: dual
