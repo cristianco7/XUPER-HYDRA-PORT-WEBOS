@@ -1,8 +1,8 @@
 {
-  "version": "3.1.181",
+  "version": "3.1.182",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.181/com.webosflux.xuptertv.fidelity_3.1.181_all.ipk",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.182/com.webosflux.xuptertv.fidelity_3.1.182_all.ipk",
   "sha256": "7a804bf3e595c4d6c1e666f7cecd884893a8b05d0ab93d092d0d2048b3996e4b",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
@@ -41,9 +41,10 @@
     "3.1.178": "e52c13301c7ed93195be622c0c2c914c87b572e754d45009c5fce74429c182a6",
     "3.1.179": "c1b81b2118351abf0a94b10412460ec8e491ed97541723a6089925f57c2e93d1",
     "3.1.180": "e9f6b954962f70002d6a9877801f7f8c4e874edbfac25164baac6db0928ccde1",
-    "3.1.181": "2bc6fc5fb95a92f74e296eca70bb376246f325ba820547543ae785abe04123fb"
+    "3.1.181": "2bc6fc5fb95a92f74e296eca70bb376246f325ba820547543ae785abe04123fb",
+    "3.1.182": "0000000000000000000000000000000000000000000000000000000000000000"
   },
-  "changelog": "v3.1.181: Búsqueda nueva: teclado más simple con letras y números a la vista, resultados con carátula y título completo que siguen al bajar, y encuentra las palabras en cualquier orden (piedra harry). Las carátulas ahora cargan también al moverte con la rueda del control.",
+  "changelog": "v3.1.182: TV en vivo más estable: menos cortes y saltos hacia atrás en canales como WIN Sports+ y DAZN F1.",
   "releaseDate": "2026-12-25",
   "releasedAt": "2026-12-25T00:00:00Z"
 }

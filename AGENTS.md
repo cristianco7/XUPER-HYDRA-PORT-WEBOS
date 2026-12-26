@@ -257,6 +257,10 @@ Los controles de navegación de canales en vivo, el sistema de favoritos y el ca
    - El diagnóstico de la app (`HLS:`) debe seguir mostrando segmentos originales/entregados
      y secuencias original/entregada (`segs=6/4 ms=66498/66500 start=...`) para poder
      verificar de un vistazo que la renumeración está activa.
+   - Autorizado 2026-12-25 ("modificar tv en vivo"): si una réplica atrasada devuelve una lista
+     más vieja que la ya entregada, se repite la última entregada (`keepLiveForward`, máximo 20 s
+     sin avance). Además la hora firmada (`start_moment`) nunca baja mientras se use la misma
+     credencial (`signSkew` / `noteSignResult`): el CDN rechaza con 409 una hora anterior.
    - Está prohibido simplificar, desactivar o eliminar esta normalización, y también
      sustituirla por seeks, recortes de `currentTime` o reinicios de reproducción.
 

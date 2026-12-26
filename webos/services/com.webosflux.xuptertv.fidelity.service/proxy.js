@@ -118,6 +118,20 @@ function liveSkewFor(host) {
     ? clockByHost[host]
     : clockSkewMs;
 }
+/* El CDN rechaza (409) una firma con hora anterior a la ultima que acepto para
+   la misma credencial. El reloj se recalibra con cada respuesta y el header Date
+   solo trae segundos enteros, asi que podia bajar hasta 1 s entre dos pedidos
+   seguidos. La hora firmada no baja mientras se use la misma credencial. */
+function signSkew(sign, host) {
+  return Math.max(liveSkewFor(host), (sign.top || 0) - Date.now());
+}
+/* Un rechazo vuelve a la ultima hora aceptada: si el reloj estaba adelantado de
+   mas, todavia se puede corregir. */
+function noteSignResult(sign, mark, code) {
+  if (code < 400) sign.accepted = Math.max(sign.accepted || 0, mark);
+  else if (403 === code || 409 === code || 451 === code)
+    sign.top = sign.accepted || 0;
+}
 function noteAuthReject(r, res, host, step, sentAt, skew) {
   var date = Date.parse((res.headers && res.headers.date) || ""),
     rec = {
@@ -563,8 +577,9 @@ function mediaRequest(e, t, r, n) {
      fallback pegajoso a la firma original. */
   if (e.sign && "function" == typeof e.sign.headers) {
     var signHost = String(o.hostname || "").toLowerCase(),
-      skew = liveSkewFor(signHost),
-      sg = e.sign.headers(e.url, Date.now() + skew);
+      mark = Date.now() + signSkew(e.sign, signHost),
+      sg = e.sign.headers(e.url, mark);
+    e.sign.top = mark;
     if (sg)
       for (c in sg)
         Object.prototype.hasOwnProperty.call(sg, c) && (p[c] = sg[c]);
@@ -1209,6 +1224,32 @@ function noteLiveDown(r, res, host, sentAt, skew, why) {
     return;
   noteAuthReject(r, res, host, "caida", sentAt, skew).why = safeReason(why);
 }
+/* Las copias del CDN no van parejas: una atrasada devuelve una lista mas vieja
+   que la ya entregada y la secuencia retrocedia. En ese caso se repite la ultima
+   entregada. Si no llega nada mas nuevo en LIVE_HOLD_MS, se acepta la vieja. */
+function keepLiveForward(entry, r, text, switched) {
+  if (!entry || !r.isLive || -1 !== text.indexOf("#EXT-X-ENDLIST")) return text;
+  var m = /#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(text),
+    segs = text.match(/^#EXTINF/gm);
+  if (!m || !segs) return text;
+  var key = r.hlsState ? urlmod.parse(r.url || "").pathname : "main",
+    served = entry.hlsServed || (entry.hlsServed = {}),
+    last = served[key],
+    first = parseInt(m[1], 10),
+    end = first + segs.length;
+  if (
+    last &&
+    !switched &&
+    (first < last.first || end < last.end) &&
+    Date.now() - last.at < LIVE_HOLD_MS
+  )
+    return last.text;
+  /* Repetir la misma lista no cuenta como avance. */
+  if (!last || switched || first !== last.first || end !== last.end)
+    served[key] = { first: first, end: end, text: text, at: Date.now() };
+  else last.text = text;
+  return text;
+}
 function holdLiveManifest(e, t, r, n) {
   var last = tokens[n] && tokens[n].lastManifest;
   if (!isLiveManifest(r) || "GET" !== e.method || t.headersSent) return !1;
@@ -1409,9 +1450,11 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
         var reqHost = String(urlmod.parse(r.url || "").hostname || "").toLowerCase(),
           usedSign = r.sign,
           sentAt = Date.now(),
-          usedSkew = liveSkewFor(reqHost),
           authRec = null,
           a = mediaRequest(r, "HEAD" === e.method ? "HEAD" : "GET", o, s),
+          usedSkew = usedSign
+            ? signSkew(usedSign, reqHost)
+            : liveSkewFor(reqHost),
           i = a.secure,
           l = a.options;
         if (t.socket)
@@ -1431,6 +1474,7 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
             try {
               o.socket.setNoDelay(!0);
             } catch (e) {}
+          usedSign && noteSignResult(usedSign, sentAt + usedSkew, o.statusCode);
           noteClock(o.headers, reqHost);
           (stats.reqs++,
             (stats.lastStatus = o.statusCode || 0),
@@ -1680,6 +1724,7 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
                 var isFirst = !r.manifestCount;
                 r.manifestCount = (r.manifestCount || 0) + 1;
                 var rawManifest = Buffer.concat(h).toString("utf8");
+                var switched = !!(r.hlsState || r)._cdnSwitched;
                 var e = rewriteHlsManifest(
                   rawManifest,
                   n,
@@ -1688,6 +1733,8 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
                   isFirst,
                   r.hlsState || r
                 );
+                if (200 === o.statusCode)
+                  e = keepLiveForward(tokens[n], r, e, switched);
                 if (isLiveManifest(r) && tokens[n] && 200 === o.statusCode)
                   tokens[n].lastManifest = { text: e, at: Date.now() };
                 noteHls(
