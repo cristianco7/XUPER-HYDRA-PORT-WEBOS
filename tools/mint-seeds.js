@@ -56,6 +56,39 @@ function log(msg) {
   console.log("[mint] " + msg);
 }
 
+/* Cuantas veces se buscan proxies nuevos en un mismo lote. */
+var MAX_SEARCHES = 5;
+var CANDIDATES = 300;
+var searches = 0;
+var tried = {};
+var route = { proxied: false, made: 0, fails: 0 };
+
+function pickCandidates(list) {
+  var out = [];
+  for (var n = 0; n < list.length && out.length < CANDIDATES; n++)
+    if (!tried[list[n]]) {
+      tried[list[n]] = true;
+      out.push(list[n]);
+    }
+  return out;
+}
+
+/* Que hacer tras un intento fallido. Antes, sin proxies de respaldo, se seguia
+   insistiendo 35 s por intento con uno muerto hasta agotar el presupuesto. */
+function afterFailure(state, message) {
+  var blocked = /portal100024|zona bloqueada|aaa10002[78]/i.test(message);
+  if (!state.proxied) return blocked ? "stop" : "next";
+  if (!blocked && state.made > 0 && state.fails < 2) return "retry";
+  if (state.spare > 0) return "swap";
+  return state.searches < MAX_SEARCHES ? "search" : "stop";
+}
+
+function useProxy(proxy) {
+  upstream.configure("http://" + proxy);
+  route = { proxied: true, made: 0, fails: 0 };
+  resetSession();
+}
+
 function resetSession() {
   var s = magis.session;
   s.ready = false;
@@ -215,47 +248,66 @@ function ensureWorkingRoute(cb) {
       return cb(err);
     }
     log("conexión directa bloqueada por región (portal100024); buscando proxy regional LatAm para GitHub Actions...");
-    fetchLatamProxies(function (err2, list) {
-      if (!list || !list.length) {
-        log("no se obtuvieron proxies de las listas");
-        return cb(new Error("sin proxies disponibles"));
-      }
-      log("reunidos " + list.length + " proxies candidatos de LatAm. Filtrando TCP CONNECT en paralelo...");
+    findProxy(cb);
+  });
+}
 
-      var candidates = list.slice(0, 100);
-      var live = [];
-      var tested = 0;
-      candidates.forEach(function (p) {
-        testConnect(p, "cloudflare.com", 443, 3500, function (err3, ok) {
-          if (!err3 && ok) {
-            live.push(p);
+/* Si un grupo no da ninguno util se prueba con el siguiente, dentro del
+   presupuesto del lote. */
+function findProxy(cb) {
+  searchProxies(function (err) {
+    if (!err) return cb(null);
+    log("búsqueda " + searches + "/" + MAX_SEARCHES + " sin resultado: " + (err.message || err));
+    if (searches >= MAX_SEARCHES || Date.now() - STARTED_AT > BUDGET_MS) return cb(err);
+    findProxy(cb);
+  });
+}
+
+function searchProxies(cb) {
+  searches++;
+  fetchLatamProxies(function (err2, list) {
+    if (!list || !list.length) {
+      log("no se obtuvieron proxies de las listas");
+      return cb(new Error("sin proxies disponibles"));
+    }
+    log("reunidos " + list.length + " proxies candidatos de LatAm. Filtrando TCP CONNECT en paralelo...");
+
+    var candidates = pickCandidates(list);
+    if (!candidates.length) return cb(new Error("sin proxies nuevos por probar"));
+    var live = [];
+    var tested = 0;
+    candidates.forEach(function (p) {
+      testConnect(p, "cloudflare.com", 443, 3500, function (err3, ok) {
+        if (!err3 && ok) {
+          live.push(p);
+        }
+        if (++tested === candidates.length) {
+          log("proxies con túnel CONNECT activo: " + live.length);
+          if (!live.length) {
+            return cb(new Error("ningún proxy respondió al túnel CONNECT"));
           }
-          if (++tested === candidates.length) {
-            log("proxies con túnel CONNECT activo: " + live.length);
-            if (!live.length) {
-              return cb(new Error("ningún proxy respondió al túnel CONNECT"));
+          var idx = 0;
+          function tryNextLive() {
+            if (Date.now() - STARTED_AT > BUDGET_MS) return cb(new Error("presupuesto agotado buscando proxy"));
+            if (idx >= live.length) {
+              return cb(new Error("ningún proxy activo logró activar sesión en Magis"));
             }
-            var idx = 0;
-            function tryNextLive() {
-              if (idx >= live.length) {
-                return cb(new Error("ningún proxy activo logró activar sesión en Magis"));
-              }
-              var cand = live[idx++];
-              probeProxy(cand, function (err4, ok) {
-                if (!err4 && ok) {
-                  log("proxy LatAm activo y desbloqueado: " + ok);
-                  backupProxies = live.slice(idx);
-                  if (backupProxies.length > 0) {
-                    log("proxies de respaldo listos ante fallas: " + backupProxies.length);
-                  }
-                  return cb(null);
+            var cand = live[idx++];
+            probeProxy(cand, function (err4, ok) {
+              if (!err4 && ok) {
+                log("proxy LatAm activo y desbloqueado: " + ok);
+                route = { proxied: true, made: 0, fails: 0 };
+                backupProxies = live.slice(idx);
+                if (backupProxies.length > 0) {
+                  log("proxies de respaldo listos ante fallas: " + backupProxies.length);
                 }
-                tryNextLive();
-              });
-            }
-            tryNextLive();
+                return cb(null);
+              }
+              tryNextLive();
+            });
           }
-        });
+          tryNextLive();
+        }
       });
     });
   });
@@ -339,6 +391,10 @@ function merge(oldList, fresh) {
         mintedAt: e.mintedAt || at,
         exp: e.exp || at + Math.round(TTL_HOURS * 3600),
       };
+    } else if (String(e.userToken) === bySn[sn].userToken) {
+      /* Es la misma sesión acuñada otra vez: el portal no le da más vida. */
+      bySn[sn].mintedAt = Math.min(bySn[sn].mintedAt, e.mintedAt || at);
+      bySn[sn].exp = Math.min(bySn[sn].exp, e.exp || bySn[sn].exp);
     } else if ((e.mintedAt || 0) >= (bySn[sn].mintedAt || 0)) {
       bySn[sn] = {
         sn: sn,
@@ -369,8 +425,6 @@ function writePool(seeds) {
   log("pool escrito en " + OUT_FILE + " (" + seeds.length + " semillas)");
 }
 
-log("servicio: " + SVC_DIR);
-log("acuñando " + COUNT + " semillas (vida declarada " + TTL_HOURS + " h, presupuesto " + Math.round(BUDGET_MS / 60000) + " min)");
 
 var fresh = [];
 var i = 0;
@@ -388,20 +442,28 @@ function next() {
     if (batchClosed) return;
     if (err) {
       log("intento " + i + "/" + COUNT + " FALLÓ: " + (err.message || err));
-      if (backupProxies && backupProxies.length > 0) {
-        var nextProxy = backupProxies.shift();
-        log("Proxy actual falló; cambiando a proxy de respaldo: " + nextProxy + " (" + backupProxies.length + " restantes)");
-        upstream.configure("http://" + nextProxy);
-        resetSession();
-        i--;
-        setTimeout(next, 1000);
-        return;
+      route.fails++;
+      var step = afterFailure(
+        { proxied: route.proxied, made: route.made, fails: route.fails, spare: backupProxies.length, searches: searches },
+        String(err.message || err)
+      );
+      if (step === "stop") return done(true);
+      if (step !== "next") i--;
+      if (step === "swap") {
+        useProxy(backupProxies.shift());
+        log("proxy actual falló; cambio a uno de respaldo (" + backupProxies.length + " restantes)");
       }
-      /* Un bloqueo de zona sin más proxies no se arregla insistiendo: abortar el lote. */
-      if (/portal100024|zona bloqueada|aaa10002[78]/i.test(String(err.message || err))) {
-        return done(true);
+      if (step === "search") {
+        log("sin proxies de respaldo; se buscan otros");
+        return findProxy(function (err2) {
+          if (batchClosed) return;
+          if (err2) return done(true);
+          next();
+        });
       }
     } else {
+      route.made++;
+      route.fails = 0;
       fresh.push(seed);
       log("intento " + i + "/" + COUNT + " ok: sn=" + seed.sn.slice(0, 12) + " items=" + seed.items + " (" + (Date.now() - t0) + " ms)");
     }
@@ -427,23 +489,37 @@ function done(aborted) {
   process.exitCode = 0;
 }
 
-/* Si el runner corta el proceso (timeout del step, cancelación del job),
-   publicamos igual lo que se haya acuñado antes de morir. writePool es
-   síncrono, así que alcanza a terminar. */
-["SIGTERM", "SIGINT"].forEach(function (sig) {
-  process.on(sig, function () {
-    log("señal " + sig + " recibida; publicando pool parcial");
-    try {
-      done();
-    } catch (e) {}
-    process.exit(process.exitCode || 0);
-  });
-});
+module.exports = {
+  merge: merge,
+  afterFailure: afterFailure,
+  pickCandidates: pickCandidates,
+  MAX_SEARCHES: MAX_SEARCHES,
+};
 
-ensureWorkingRoute(function (err) {
-  if (err) {
-    log("No se pudo establecer ruta sin bloqueo: " + (err.message || err));
-    return done(true);
-  }
-  next();
-});
+function main() {
+  log("servicio: " + SVC_DIR);
+  log("acuñando " + COUNT + " semillas (vida declarada " + TTL_HOURS + " h, presupuesto " + Math.round(BUDGET_MS / 60000) + " min)");
+
+  /* Si el runner corta el proceso (timeout del step, cancelación del job),
+     publicamos igual lo que se haya acuñado antes de morir. writePool es
+     síncrono, así que alcanza a terminar. */
+  ["SIGTERM", "SIGINT"].forEach(function (sig) {
+    process.on(sig, function () {
+      log("señal " + sig + " recibida; publicando pool parcial");
+      try {
+        done();
+      } catch (e) {}
+      process.exit(process.exitCode || 0);
+    });
+  });
+
+  ensureWorkingRoute(function (err) {
+    if (err) {
+      log("No se pudo establecer ruta sin bloqueo: " + (err.message || err));
+      return done(true);
+    }
+    next();
+  });
+}
+
+if (require.main === module) main();
