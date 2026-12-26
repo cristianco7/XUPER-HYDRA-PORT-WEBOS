@@ -29,7 +29,7 @@ concurrency:
 jobs:
   mint:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Codigo de la app
         uses: actions/checkout@v4
@@ -68,6 +68,12 @@ jobs:
       - name: Aviso si WARP no arranco
         if: steps.warp.outcome != 'success'
         run: echo "::warning::WARP no se conectó (outcome=${{ steps.warp.outcome }}). El minteo intentará salir con la IP del runner y luego con proxies LatAm."
+
+      # El portal cierra semillas antes de su fecha: se sacan las que rechaza.
+      - name: Probar las semillas actuales
+        timeout-minutes: 5
+        continue-on-error: true
+        run: node tools/probe-seeds.js --pool pool/seeds.json --prune | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Acunar semillas
         env:
