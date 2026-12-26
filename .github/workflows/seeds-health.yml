@@ -35,12 +35,12 @@ jobs:
       - name: Medir salud del pool
         id: health
         run: |
-          node tools/seed-health.js --json --github-output > health.txt || true
-          cat health.txt
+          node tools/seed-health.js --probe --json --github-output > health.txt || true
+          tail -n 1 health.txt
           {
             echo "### Salud del pool"
             echo '```'
-            node tools/seed-health.js || true
+            tail -n 1 health.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -50,6 +50,8 @@ jobs:
           LIVE: ${{ steps.health.outputs.live }}
           TOTAL: ${{ steps.health.outputs.url_count }}
           EXPIRED: ${{ steps.health.outputs.expired }}
+          REJECTED: ${{ steps.health.outputs.rejected }}
+          UNVERIFIED: ${{ steps.health.outputs.unverified }}
           POOL_AGE: ${{ steps.health.outputs.pool_age_minutes }}
           HEALTH_ERROR: ${{ steps.health.outputs.error }}
           REFILL_BELOW: ${{ env.REFILL_BELOW }}
@@ -61,6 +63,8 @@ jobs:
             const live = Number(process.env.LIVE || 0);
             const total = Number(process.env.TOTAL || 0);
             const expired = Number(process.env.EXPIRED || 0);
+            const rejected = Number(process.env.REJECTED || 0);
+            const unverified = Number(process.env.UNVERIFIED || 0);
             const poolAge = process.env.POOL_AGE || '?';
             const healthError = (process.env.HEALTH_ERROR || '').trim();
             const refillBelow = Number(process.env.REFILL_BELOW || 80);
@@ -144,7 +148,7 @@ jobs:
                con números frescos, aunque no sea crítico ni se haya disparado
                un acuñado ahora mismo. */
             await upsert(LOW_TITLE, [
-              `Semillas vivas: **${live}** de ${total} (vencidas: ${expired}).`,
+              `Semillas vivas: **${live}** de ${total} (vencidas: ${expired}, rechazadas por el portal: ${rejected}, sin comprobar: ${unverified}).`,
               `Pool publicado hace **${poolAge} min**.`,
               '',
               dispatched
