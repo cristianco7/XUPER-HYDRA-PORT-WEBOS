@@ -56,6 +56,15 @@ test("live signatures and playlists never go back", () => {
   assert.equal(run.status, 0, "scenario failed:\n" + (run.stderr || "") + (run.stdout || ""));
 });
 
+test("a stale replica and cancelled requests do not disturb the channel", () => {
+  const run = spawnSync(
+    process.execPath,
+    [path.join(__dirname, "live-stale-replica-scenario.js")],
+    { encoding: "utf8", timeout: 20000 }
+  );
+  assert.equal(run.status, 0, "scenario failed:\n" + (run.stderr || "") + (run.stdout || ""));
+});
+
 test("only the newest live credential is kept for reuse", () => {
   const source = fs.readFileSync(path.join(serviceDir, "magis.js"), "utf8");
   const at = source.lastIndexOf("liveResolveCache[e] = {");
