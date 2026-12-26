@@ -252,3 +252,27 @@ test('every screen change goes through the preview check', function () {
   assert.match(block('  function lt(e) {', '  var dt = 0,'), /syncPreviewScreen\(e\)/);
   assert.match(app, /rememberLiveTs\(\)/);
 });
+
+test('a public channel that is blocked or down is explained in seconds', function () {
+  [[403], [502]].forEach(function (answers) {
+    var box = player(6);
+    box.F[0].streamUrl = 'http://public.example/a.m3u8';
+    box.answers = answers;
+    box.start();
+    box.tick(35000);
+    assert.equal(box.reloads, 1, 'it gets a second chance');
+    assert.equal(box.failed, 1, answers[0] + ' marks it');
+    assert.match(box.status, /no está disponible/i);
+  });
+});
+
+test('a portal channel, a rejected one or an ESPN signal keep the full wait', function () {
+  [['', 403], ['http://public.example/a.m3u8', 409], ['tvplus:espn3', 403]].forEach(function (item) {
+    var box = player(6);
+    box.F[0].streamUrl = item[0];
+    box.answers = [item[1]];
+    box.start();
+    box.tick(35000);
+    assert.equal(box.failed, 0, item.join(' '));
+  });
+});

@@ -18018,6 +18018,7 @@
   function probeLiveStart(url) {
     var run = ++liveProbeRun,
       gone = 0,
+      isPublic = /^https?:/i.test((F[X.channel] || {}).streamUrl || ""),
       arm = function (ms) {
         liveProbeTimer = setTimeout(ask, ms);
       },
@@ -18034,8 +18035,11 @@
       },
       answer = function (status) {
         if (!active() || (status >= 200 && status < 300)) return;
-        if (404 !== status && 410 !== status) return arm(3e3);
-        if (++gone < 2) return arm(2e3);
+        /* Un canal público no usa sesión: un bloqueo o un servidor caído
+           también cuentan, con una respuesta más de margen. */
+        var missing = 404 === status || 410 === status;
+        if (!missing && (!isPublic || 409 === status || 429 === status)) return arm(3e3);
+        if (++gone < (missing ? 2 : 3)) return arm(2e3);
         clearLiveStallWatch();
         logLive("gone" + status);
         if (liveStallRetries < 1) {
