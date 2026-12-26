@@ -1224,15 +1224,43 @@ function noteLiveDown(r, res, host, sentAt, skew, why) {
     return;
   noteAuthReject(r, res, host, "caida", sentAt, skew).why = safeReason(why);
 }
+/* Hora de cada segmento segun el portal (#EXT-SEGMENT ... rd=ms). */
+function segmentTimes(text) {
+  var out = [],
+    re = /^#EXT-SEGMENT:.*\brd=(\d+)/gm,
+    m;
+  while ((m = re.exec(text))) out.push(Number(m[1]));
+  return out;
+}
+function servedKey(r) {
+  return r.hlsState ? urlmod.parse(r.url || "").pathname : "main";
+}
+/* Una copia del CDN muy atrasada vuelve con segmentos viejos que este canal
+   nunca entrego: al no conocerlos se numeraban como los mas nuevos y la TV
+   retrocedia o se quedaba sin video. Con la hora de cada segmento se reconoce
+   esa lista antes de numerarla, y se repite la ultima buena. Sin horas, o si
+   pasa LIVE_HOLD_MS sin avanzar, la lista sigue el camino normal. */
+function repeatForStale(entry, r, raw, switched) {
+  if (!entry || !r.isLive || switched || -1 !== raw.indexOf("#EXT-X-ENDLIST"))
+    return "";
+  var last = entry.hlsServed && entry.hlsServed[servedKey(r)],
+    seen = (last && last.times) || [],
+    times = segmentTimes(raw);
+  if (!seen.length || !times.length || Date.now() - last.at >= LIVE_HOLD_MS)
+    return "";
+  return times[times.length - 1] <= seen[seen.length - 1] || times[0] < seen[0]
+    ? last.text
+    : "";
+}
 /* Las copias del CDN no van parejas: una atrasada devuelve una lista mas vieja
    que la ya entregada y la secuencia retrocedia. En ese caso se repite la ultima
    entregada. Si no llega nada mas nuevo en LIVE_HOLD_MS, se acepta la vieja. */
-function keepLiveForward(entry, r, text, switched) {
+function keepLiveForward(entry, r, text, switched, times) {
   if (!entry || !r.isLive || -1 !== text.indexOf("#EXT-X-ENDLIST")) return text;
   var m = /#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(text),
     segs = text.match(/^#EXTINF/gm);
   if (!m || !segs) return text;
-  var key = r.hlsState ? urlmod.parse(r.url || "").pathname : "main",
+  var key = servedKey(r),
     served = entry.hlsServed || (entry.hlsServed = {}),
     last = served[key],
     first = parseInt(m[1], 10),
@@ -1246,7 +1274,13 @@ function keepLiveForward(entry, r, text, switched) {
     return last.text;
   /* Repetir la misma lista no cuenta como avance. */
   if (!last || switched || first !== last.first || end !== last.end)
-    served[key] = { first: first, end: end, text: text, at: Date.now() };
+    served[key] = {
+      first: first,
+      end: end,
+      text: text,
+      times: times,
+      at: Date.now(),
+    };
   else last.text = text;
   return text;
 }
@@ -1725,16 +1759,28 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
                 r.manifestCount = (r.manifestCount || 0) + 1;
                 var rawManifest = Buffer.concat(h).toString("utf8");
                 var switched = !!(r.hlsState || r)._cdnSwitched;
-                var e = rewriteHlsManifest(
-                  rawManifest,
-                  n,
-                  r.url,
-                  r.isLive && r.is247,
-                  isFirst,
-                  r.hlsState || r
-                );
-                if (200 === o.statusCode)
-                  e = keepLiveForward(tokens[n], r, e, switched);
+                var e =
+                  200 === o.statusCode
+                    ? repeatForStale(tokens[n], r, rawManifest, switched)
+                    : "";
+                if (!e) {
+                  e = rewriteHlsManifest(
+                    rawManifest,
+                    n,
+                    r.url,
+                    r.isLive && r.is247,
+                    isFirst,
+                    r.hlsState || r
+                  );
+                  if (200 === o.statusCode)
+                    e = keepLiveForward(
+                      tokens[n],
+                      r,
+                      e,
+                      switched,
+                      segmentTimes(rawManifest)
+                    );
+                }
                 if (isLiveManifest(r) && tokens[n] && 200 === o.statusCode)
                   tokens[n].lastManifest = { text: e, at: Date.now() };
                 noteHls(
@@ -1810,6 +1856,9 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
           (retryUpstream = function (o) {
             /* El segmento ya empezó: pumpSegment decide cómo continuarlo. */
             if (u.pumping) return;
+            /* La TV cancelo el pedido (cambio de canal): cortar la conexion con
+               el CDN tambien da error, pero no es una falla que reintentar. */
+            if (!u.res) return;
             (stats.errors++,
               (stats.lastError = String((o && (o.code || o.message)) || "error")),
               (stats.lastAt = Date.now()));

@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.182";
+  var APP_VERSION = "3.1.183";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -3016,8 +3016,8 @@
       var r = t("screen-home");
       r && r.classList.add("is-rail-open");
     } catch (e) { }
-    /* Avisos de bienvenida: canal oficial de Telegram y donaciones
-       voluntarias, una sola vez por televisor, cuando la app ya está en Home. */
+    /* Avisos de inicio, cuando la app ya está en Home: canal oficial de
+       Telegram (una vez por televisor) y donaciones (una vez por versión). */
     setTimeout(scheduleStartNotices, 1800);
   }
   function baseSeriesTitle(t) {
@@ -5531,21 +5531,21 @@
     }
     openTelegramDialog();
   }
-  /* Aviso de donaciones voluntarias: una sola vez por televisor y accesible
-     siempre desde Ajustes. Va después del aviso de Telegram para no apilar
+  /* Aviso de donaciones voluntarias: una vez por cada version instalada (se
+     guarda la ultima en la que se vio) y accesible siempre desde Ajustes. Va después del aviso de Telegram para no apilar
      dos modales al mismo tiempo. */
   var DONATIONS_SEEN_KEY = "xuper_donations_notice_v1",
     donationsNoticeTries = 0;
   function donationsIsSeen() {
     try {
-      return !!localStorage.getItem(DONATIONS_SEEN_KEY);
+      return localStorage.getItem(DONATIONS_SEEN_KEY) === APP_VERSION;
     } catch (e) {
       return false;
     }
   }
   function donationsMarkSeen() {
     try {
-      localStorage.setItem(DONATIONS_SEEN_KEY, "1");
+      localStorage.setItem(DONATIONS_SEEN_KEY, APP_VERSION);
     } catch (e) { }
   }
   function openDonationsDialog() {

@@ -261,6 +261,9 @@ Los controles de navegación de canales en vivo, el sistema de favoritos y el ca
      más vieja que la ya entregada, se repite la última entregada (`keepLiveForward`, máximo 20 s
      sin avance). Además la hora firmada (`start_moment`) nunca baja mientras se use la misma
      credencial (`signSkew` / `noteSignResult`): el CDN rechaza con 409 una hora anterior.
+   - Autorizado 2026-12-26 ("modificar tv en vivo"): una lista con segmentos más viejos que los ya
+     entregados (según `rd=` de `#EXT-SEGMENT`) se descarta antes de numerarla y se repite la última
+     buena (`repeatForStale`, mismo máximo de 20 s). Un pedido cancelado por la TV no se reintenta.
    - Está prohibido simplificar, desactivar o eliminar esta normalización, y también
      sustituirla por seeks, recortes de `currentTime` o reinicios de reproducción.
 
