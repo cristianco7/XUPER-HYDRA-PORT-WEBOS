@@ -735,7 +735,7 @@ function startHttpApi() {
                 return respond(e, null, { url: a, proxyPath: a, isHls: !0 });
               var chName = String((r && r.name) || "");
               var is247 = /24[\s\/-]?7/i.test(chName);
-              var t = proxy.add(a, {}, 0, r, null, !0, is247, null, wantsTs);
+              var t = proxy.add(a, magis.streamHeaders(e.payload || {}), 0, r, null, !0, is247, null, wantsTs);
               respond(e, null, {
                 url: a,
                 proxyPath: proxy.baseUrl() + "/media/" + t + "/stream.m3u8",
