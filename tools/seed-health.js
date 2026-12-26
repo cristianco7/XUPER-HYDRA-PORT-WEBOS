@@ -13,11 +13,13 @@
      node tools/seed-health.js --json
      node tools/seed-health.js --file dist/seeds/seeds.json
      node tools/seed-health.js --min-live 60 --strict
+     node tools/seed-health.js --probe   (además las prueba contra el portal)
 */
 
 var fs = require("fs");
 var https = require("https");
 var http = require("http");
+var probe = require("./probe-seeds.js");
 
 var DEFAULT_URL =
   "https://raw.githubusercontent.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/seeds/seeds.json";
@@ -118,6 +120,25 @@ function summarize(pool) {
   };
 }
 
+/* Con --probe, las que el portal rechaza no cuentan como vivas. Las que no se
+   pudieron comprobar siguen contando: un corte de red no es un pool vacío. */
+function measure(pool) {
+  var report = summarize(pool);
+  if (!flag("probe")) return finish(report);
+  var now = Date.now();
+  var live = pool.seeds.filter(function (s) {
+    if (!s || !s.userId || !s.userToken) return false;
+    return !(s.exp > 0) || s.exp * 1000 - now > GRACE_MS;
+  });
+  probe.probeSeeds(live, {}, function (result) {
+    report.accepted = probe.count(result, "ok");
+    report.rejected = probe.count(result, "rejected");
+    report.unverified = probe.count(result, "unknown");
+    report.live -= report.rejected;
+    finish(report);
+  });
+}
+
 function emit(report) {
   var out = report;
   if (flag("github-output") && process.env.GITHUB_OUTPUT) {
@@ -140,6 +161,11 @@ function emit(report) {
   }
   console.log("[seed-health] semillas vivas: " + out.live + " / " + out.url_count);
   console.log("[seed-health] vencidas: " + out.expired + (out.undated ? " (sin exp: " + out.undated + ")" : ""));
+  if (out.accepted !== undefined)
+    console.log(
+      "[seed-health] probadas en el portal: " + out.accepted + " aceptadas, " +
+        out.rejected + " rechazadas, " + out.unverified + " sin comprobar"
+    );
   console.log(
     "[seed-health] pool publicado hace " +
       (out.pool_age_minutes >= 0 ? out.pool_age_minutes + " min" : "?") +
@@ -157,26 +183,27 @@ function finish(report) {
 
 var file = arg("file", "");
 if (file) {
-  var rawFile;
+  var rawFile, filePool;
   try {
     rawFile = fs.readFileSync(file, "utf8");
   } catch (e) {
     return finish({ ok: false, error: "no se pudo leer " + file + ": " + (e.message || e) });
   }
   try {
-    return finish(summarize(parsePool(rawFile)));
+    filePool = parsePool(rawFile);
   } catch (e) {
     return finish({ ok: false, error: "pool inválido: " + (e.message || e) });
   }
+  return measure(filePool);
 }
 
 fetchUrl(arg("url", DEFAULT_URL), 0, function (err, raw) {
   if (err) return finish({ ok: false, error: "fetch falló: " + (err.message || err) });
-  var report;
+  var pool;
   try {
-    report = summarize(parsePool(raw));
+    pool = parsePool(raw);
   } catch (e) {
     return finish({ ok: false, error: "pool inválido: " + (e.message || e) });
   }
-  finish(report);
+  measure(pool);
 });
