@@ -47,6 +47,15 @@ test("a replaced channel does not renew over the channel on screen", () => {
   assert.equal(run.status, 0, "scenario failed:\n" + (run.stderr || "") + (run.stdout || ""));
 });
 
+test("live signatures and playlists never go back", () => {
+  const run = spawnSync(
+    process.execPath,
+    [path.join(__dirname, "live-monotonic-scenario.js")],
+    { encoding: "utf8", timeout: 20000 }
+  );
+  assert.equal(run.status, 0, "scenario failed:\n" + (run.stderr || "") + (run.stdout || ""));
+});
+
 test("only the newest live credential is kept for reuse", () => {
   const source = fs.readFileSync(path.join(serviceDir, "magis.js"), "utf8");
   const at = source.lastIndexOf("liveResolveCache[e] = {");
