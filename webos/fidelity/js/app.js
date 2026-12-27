@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.183";
+  var APP_VERSION = "3.1.184";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -1347,6 +1347,8 @@
         subtitle: !1,
         subtitleBg: "outline",
         quality: "auto",
+        /* 1 = al abrir la app se reproduce el último canal visto. */
+        openLive: 0,
       },
       crOn: !1,
       favs: {},
@@ -1373,12 +1375,74 @@
   function Y() {
     K(G, X.playback);
   }
+  function favoriteRecord(e, at) {
+    return {
+      title: String(e.title || e.name || ""),
+      poster: String(e.poster || e.cover || ""),
+      series: !!x(e),
+      at: at,
+    };
+  }
+  /* Los favoritos guardan su propio título y portada: el catálogo cargado es
+     solo una parte y los que no estaban ahí desaparecían de la lista. Las
+     versiones anteriores guardaban únicamente `true`. */
+  function favoriteList() {
+    var out = [],
+      byId = {},
+      fixed = !1,
+      i,
+      id;
+    for (i = 0; i < l.length; i++) byId[String(l[i].id)] = l[i];
+    for (id in X.favs)
+      if (Object.prototype.hasOwnProperty.call(X.favs, id) && X.favs[id]) {
+        if (!0 === X.favs[id] && byId[id]) {
+          X.favs[id] = favoriteRecord(byId[id], 0);
+          fixed = !0;
+        }
+        out.push({
+          id: id,
+          title: X.favs[id].title || "",
+          poster: X.favs[id].poster || "",
+          series: !!X.favs[id].series,
+          position: 0,
+          at: X.favs[id].at || 0,
+        });
+      }
+    fixed && K($, Q);
+    return out.sort(function (a, b) {
+      return b.at - a.at;
+    });
+  }
+  var favoritesAsked = {};
+  /* De a uno: no compite con las portadas ni con el video. */
+  function completeFavorites(done) {
+    var pending = [],
+      changed = !1,
+      id;
+    for (id in X.favs)
+      if (!0 === X.favs[id] && !favoritesAsked[id]) pending.push(id);
+    var next = function () {
+      var now = pending.shift();
+      if (!now) return changed && (K($, Q), done && done());
+      favoritesAsked[now] = !0;
+      P("detail", { contentId: now }, function (err, res) {
+        if (!err && res && !1 !== res.returnValue && res.item && !0 === X.favs[now]) {
+          var item = T({ id: now }, 0);
+          H(item, res.item);
+          X.favs[now] = favoriteRecord(item, 0);
+          changed = !0;
+        }
+        next();
+      });
+    };
+    next();
+  }
   function Z(e) {
     if (!e || !e.id) return !1;
     var t = String(e.id),
       a = !X.favs[t];
     return (
-      a ? (X.favs[t] = !0) : delete X.favs[t],
+      a ? (X.favs[t] = favoriteRecord(e, Date.now())) : delete X.favs[t],
       (Q.favs = X.favs),
       K($, Q),
       a
@@ -1423,6 +1487,224 @@
       a
     );
   }
+  /* Salud de los canales públicos: los que no abren en este televisor se marcan
+     y pasan al final de su lista. La marca vence sola, cada vez más tarde, para
+     volver a probarlos. */
+  var DEAD_KEY = "xuper_dead_channels_v1",
+    DEAD_DAYS = [1, 3, 7],
+    DEAD_MAX = 300,
+    DEAD_STREAK_MS = 6e5,
+    deadChannels = J(DEAD_KEY, {}) || {},
+    deadStreak = [];
+  /* La parte variable de la dirección (claves, fechas) no identifica al canal. */
+  function deadStreamKey(ch) {
+    return ch && ch.streamUrl ? String(ch.streamUrl).split("?")[0] : "";
+  }
+  function isDeadChannel(ch) {
+    var rec = deadChannels[deadStreamKey(ch)];
+    return !!rec && Date.now() < rec.until;
+  }
+  function saveDeadChannels() {
+    var keys = [],
+      key;
+    for (key in deadChannels)
+      Object.prototype.hasOwnProperty.call(deadChannels, key) && keys.push(key);
+    keys.sort(function (a, b) {
+      return deadChannels[b].until - deadChannels[a].until;
+    });
+    for (var i = DEAD_MAX; i < keys.length; i++) delete deadChannels[keys[i]];
+    K(DEAD_KEY, deadChannels);
+  }
+  function noteChannelDown(ch) {
+    var key = deadStreamKey(ch),
+      now = Date.now(),
+      i;
+    if (!key || !1 === navigator.onLine) return !1;
+    deadStreak = deadStreak.filter(function (item) {
+      return now - item.at < DEAD_STREAK_MS && item.key !== key;
+    });
+    var old = deadChannels[key],
+      times = Math.min(DEAD_DAYS.length, ((old && old.n) || 0) + 1);
+    deadStreak.push({ key: key, old: old, at: now });
+    /* Tres canales distintos seguidos sin ninguno bueno: falla la conexión. */
+    if (deadStreak.length >= 3) {
+      for (i = 0; i < deadStreak.length; i++)
+        if (deadStreak[i].old) deadChannels[deadStreak[i].key] = deadStreak[i].old;
+        else delete deadChannels[deadStreak[i].key];
+      saveDeadChannels();
+      return !1;
+    }
+    deadChannels[key] = { n: times, until: now + DEAD_DAYS[times - 1] * 864e5 };
+    saveDeadChannels();
+    return !0;
+  }
+  function noteChannelUp(ch) {
+    var key = deadStreamKey(ch);
+    deadStreak = [];
+    if (!key || !deadChannels[key]) return;
+    delete deadChannels[key];
+    saveDeadChannels();
+  }
+  function deadLast(list) {
+    var good = [],
+      dead = [];
+    for (var i = 0; i < list.length; i++) (isDeadChannel(list[i]) ? dead : good).push(list[i]);
+    return good.concat(dead);
+  }
+  /* El mismo canal con otro nombre: "Caracol TV (1080p)" y "CARACOL COL HD". */
+  function plainChannelName(name) {
+    return o(name || "")
+      .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+      .replace(/\b(full hd|fhd|uhd|hd|sd|4k)\b\+?/g, " ");
+  }
+  function channelNameKey(name) {
+    return plainChannelName(name)
+      .replace(/\b(latin america|latinoamerica|colombia|col|argentina|south|canal|tv)\b/g, " ")
+      .replace(/\buno\b/g, "1")
+      .replace(/\+/g, " plus ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/^\s+|\s+$/g, "");
+  }
+  /* Copias de un canal del portal ("CHV HD", "CHV FHD"): solo cambia la
+     calidad. El país se conserva: CANAL 13 COL no es CANAL 13 ARGENTINA. */
+  var portalByName = {},
+    portalCopies = {},
+    portalGone = {};
+  function portalCopyKey(name) {
+    return plainChannelName(name).replace(/\s+/g, " ").replace(/^ | $/g, "");
+  }
+  function notePortalCopy(ch) {
+    var key = portalCopyKey(ch.name),
+      copies = portalCopies[key] || (portalCopies[key] = []);
+    for (var i = 0; i < copies.length; i++) if (copies[i].channelCode === ch.channelCode) return;
+    copies.push({ name: ch.name, channelCode: ch.channelCode, logo: ch.logo || "" });
+  }
+  function portalTwin(ch) {
+    var copies = portalCopies[portalCopyKey(ch.name)] || [],
+      best = null;
+    if (!portalGone[ch.channelCode]) return null;
+    for (var i = 0; i < copies.length; i++)
+      if (!portalGone[copies[i].channelCode] && (!best || (/\bfhd\b/i.test(copies[i].name) && !/\bfhd\b/i.test(best.name))))
+        best = copies[i];
+    return best;
+  }
+  function notePortalChannels(list) {
+    for (var i = 0; i < list.length; i++) {
+      var ch = list[i],
+        key = ch && ch.channelCode && !ch.streamUrl ? channelNameKey(ch.name) : "";
+      key && !isAdultLiveChannel(ch) && notePortalCopy(ch);
+      if (key.length < 3 || portalByName[key] || isAdultLiveChannel(ch)) continue;
+      portalByName[key] = { name: ch.name, channelCode: ch.channelCode, logo: ch.logo || "" };
+    }
+  }
+  function liveTwin(ch) {
+    if (!ch) return null;
+    if (!ch.streamUrl) return portalTwin(ch);
+    if (/^tvplus:/i.test(ch.streamUrl))
+      return ch.channelCode
+        ? { name: ch.name, channelCode: ch.channelCode, streamUrl: "", logo: ch.logo || "" }
+        : null;
+    var key = channelNameKey(ch.name);
+    if (key.length < 3) return null;
+    for (var i = 0; i < CURATED_DIRECTV_ESPN.length; i++)
+      if (channelNameKey(CURATED_DIRECTV_ESPN[i].name) === key && !isDeadChannel(CURATED_DIRECTV_ESPN[i]))
+        return CURATED_DIRECTV_ESPN[i];
+    return portalByName[key] || null;
+  }
+  /* Fin: salud de los canales públicos. */
+  var twinOffered = {},
+    liveFrozenTotal = 0;
+  function closeTwinDialog() {
+    DialogManager.isOpen("liveTwin") && DialogManager.close("liveTwin");
+  }
+  /* Se ofrece una sola vez por canal: nunca cambia sin que lo elija. */
+  function offerLiveTwin(ch) {
+    var twin = liveTwin(ch),
+      key = deadStreamKey(ch) || (ch && ch.channelCode);
+    if (
+      !twin ||
+      twinOffered[key] ||
+      "player" !== X.screen ||
+      "live" !== X.playerMode ||
+      F[X.channel] !== ch ||
+      X.channelsOpen ||
+      DialogManager.isOpen()
+    )
+      return;
+    twinOffered[key] = !0;
+    var old = t("dialog-live-twin"),
+      el = e("div", "dialog-donaciones-overlay dialog-alerts"),
+      box = e("div", "alerts-box"),
+      go = e("button", "tg-btn focusable alerts-close twin-go", "Cambiar de señal"),
+      stay = e("button", "tg-btn tg-btn-secondary focusable alerts-close", "Seguir aquí");
+    old && old.parentNode && old.parentNode.removeChild(old);
+    el.id = "dialog-live-twin";
+    box.appendChild(e("div", "alerts-title", "Esta señal está fallando"));
+    box.appendChild(
+      e("div", "twin-text", ch.name + " no responde bien. Tenemos otra señal del mismo canal.")
+    );
+    go._activate = go.onclick = function () {
+      closeTwinDialog();
+      useLiveTwin(ch, twin);
+    };
+    stay._activate = stay.onclick = closeTwinDialog;
+    box.appendChild(go);
+    box.appendChild(stay);
+    el.appendChild(box);
+    t("dialog-donaciones").parentNode.appendChild(el);
+    DialogManager.open("liveTwin", el, {
+      returnFocus: Ce,
+      initialFocus: go,
+      fallbackFocus: function () {
+        return Ce;
+      },
+    });
+  }
+  /* Con el aviso abierto el control maneja el aviso y no el reproductor. */
+  function twinKey(code, name) {
+    if (!DialogManager.isOpen("liveTwin")) return !1;
+    if (461 === code || 27 === code || 8 === code || /^(Back|GoBack|Escape)$/.test(name)) return !1;
+    var way = { 37: "left", 38: "up", 39: "right", 40: "down" }[code];
+    if (way) st(way);
+    else if (13 === code || 32 === code) pt();
+    return !0;
+  }
+  function useLiveTwin(ch, twin) {
+    var at = F.indexOf(ch);
+    if (at < 0) return;
+    /* Un canal del portal ya tiene su lugar en la lista: se va a él. */
+    for (var i = 0; !ch.streamUrl && i < F.length; i++)
+      if (F[i].channelCode === twin.channelCode && !F[i].streamUrl) {
+        X.channel = i;
+        liveStallChannel = -1;
+        to(F[i], !0);
+        return pi();
+      }
+    F[at] = {
+      name: twin.name,
+      channelCode: twin.channelCode,
+      streamUrl: twin.streamUrl || "",
+      logo: twin.logo || ch.logo || "",
+      index: ch.index,
+      group: ch.group || "",
+      isAddon: !!ch.isAddon,
+      now: "En vivo",
+    };
+    X.channel = at;
+    liveStallChannel = -1;
+    to(F[at], !0);
+    pi();
+  }
+  /* missing: el servidor no tiene el canal (404 o 410) o no arrancó tras los
+     reintentos. Un error del portal o de conexión no cuenta. */
+  function liveChannelFailed(ch, missing) {
+    if (missing && ch && !ch.streamUrl) portalGone[ch.channelCode] = 1;
+    if (noteChannelDown(ch)) {
+      Qt(liveFavoritesOnly);
+      X.channelsOpen && hr(X.channel);
+    }
+    offerLiveTwin(ch);
+  }
   /* --- Canal recordado y canales recientes -------------------------------
      Q se persiste en localStorage ("xuper_local_profile_v1"). Guardamos la
      clave del canal que el espectador está viendo para reabrir la lista en
@@ -1435,6 +1717,14 @@
         i;
       if (!key) return;
       Q.liveChannel = key;
+      Q.liveLast = {
+        name: ch.name || "",
+        channelCode: ch.channelCode || "",
+        streamUrl: ch.streamUrl || "",
+        logo: ch.logo || "",
+        ua: ch.ua || "",
+        ref: ch.ref || "",
+      };
       var recent = Q.recentChannels || [];
       for (i = recent.length - 1; i >= 0; i--)
         if (recent[i] === key) recent.splice(i, 1);
@@ -1443,6 +1733,254 @@
       Q.recentChannels = recent;
       K($, Q);
     } catch (e) { }
+  }
+  /* Abrir la app en el último canal (opcional, en Configuración global). */
+  var lastLiveOver = !1;
+  function openLastLive() {
+    var saved = Q.liveLast,
+      at = -1,
+      i,
+      copy = {};
+    if (lastLiveOver || 1 !== X.playback.openLive || "home" !== X.screen || 0 !== X.tab) return;
+    if (!Q.liveChannel || DialogManager.isOpen()) return;
+    for (i = 0; i < F.length && at < 0; i++) liveChannelKey(F[i]) === Q.liveChannel && (at = i);
+    /* Un canal público no está en la lista del portal: se agrega al final. */
+    if (at < 0 && F.length && saved && saved.streamUrl) {
+      for (i in saved) copy[i] = saved[i];
+      copy.now = "En vivo";
+      at = F.push(copy) - 1;
+    }
+    if (at < 0) return;
+    lastLiveOver = !0;
+    if (!X.adultEnabled && isAdultLiveChannel(F[at])) return;
+    X.channel = at;
+    Yr("live");
+  }
+  /* Fin: abrir en el último canal. */
+  /* Temporizador para dormir. sleepMinutes: 0 apagado, -1 al terminar lo que
+     se está viendo. */
+  var SLEEP_WARN_MS = 6e4,
+    sleepMinutes = 0,
+    sleepAt = 0,
+    sleepTimer = null,
+    sleepWarned = !1,
+    sleepStopped = !1;
+  function setSleep(minutes) {
+    sleepTimer && clearInterval(sleepTimer);
+    sleepTimer = null;
+    sleepMinutes = minutes;
+    sleepAt = minutes > 0 ? Date.now() + minutes * 6e4 : 0;
+    if (sleepWarned) {
+      sleepWarned = !1;
+      showSleepNotice("");
+    }
+    if (sleepAt) sleepTimer = setInterval(sleepTick, 1e3);
+    showSleepLabels();
+  }
+  function nextSleep() {
+    var options = [0, 30, 60, 90];
+    "player" === X.screen && "vod" === X.playerMode && options.push(-1);
+    setSleep(options[(options.indexOf(sleepMinutes) + 1) % options.length]);
+    Yt(sleepLabel());
+  }
+  function sleepLabel() {
+    if (sleepMinutes < 0)
+      return "Dormir: " + (X.playerItem && x(X.playerItem) ? "fin del episodio" : "al terminar");
+    return "Dormir: " + (sleepAt ? Math.max(1, Math.ceil((sleepAt - Date.now()) / 6e4)) + " min" : "No");
+  }
+  function sleepTick() {
+    var left = sleepAt - Date.now();
+    /* El televisor estuvo apagado cuando tocaba: ya no corresponde cortar. */
+    if (left <= -SLEEP_WARN_MS) return setSleep(0);
+    if (left <= 0) return sleepNow();
+    if (left <= SLEEP_WARN_MS) {
+      sleepWarned = !0;
+      showSleepNotice("La reproducción se detiene en " + Math.ceil(left / 1e3) + " s · Pulsa cualquier tecla para seguir viendo");
+    }
+    showSleepLabels();
+  }
+  function sleepNow() {
+    setSleep(0);
+    sleepStopped = !0;
+    stopForSleep();
+  }
+  /* Con el aviso o la pantalla negra a la vista, la tecla solo sirve para eso. */
+  function sleepKey() {
+    if (sleepStopped) {
+      sleepStopped = !1;
+      wakeFromSleep();
+      return !0;
+    }
+    if (!sleepWarned) return !1;
+    setSleep(30);
+    Yt("Seguimos 30 minutos más");
+    return !0;
+  }
+  /* Fin: temporizador para dormir. */
+  function sleepLayer(id, onPress) {
+    var el = t(id);
+    if (!el) {
+      el = e("div", id);
+      el.id = id;
+      el.onclick = onPress;
+      (t("app") || document.body).appendChild(el);
+    }
+    return el;
+  }
+  function showSleepNotice(text) {
+    var el = sleepLayer("sleep-notice", sleepKey);
+    el.textContent = text;
+    el.style.display = text ? "block" : "none";
+  }
+  function showSleepLabels() {
+    var labels = document.querySelectorAll(".sleep-label"),
+      options = document.querySelectorAll(".pb-opt"),
+      i;
+    for (i = 0; i < labels.length; i++) labels[i].textContent = sleepLabel();
+    for (i = 0; i < options.length; i++)
+      "sleep" === options[i]._group &&
+        options[i].classList.toggle("is-checked", 30 * options[i]._index === sleepMinutes);
+  }
+  /* Detiene el video sin salir de la pantalla y guarda el minuto. */
+  function stopForSleep() {
+    Zr++;
+    eo && (clearTimeout(eo), (eo = null));
+    jt();
+    xe && zr();
+    var el = sleepLayer("sleep-screen", sleepKey);
+    el.textContent = "Reproducción detenida. Pulsa cualquier tecla para volver.";
+    el.style.display = "block";
+  }
+  function wakeFromSleep() {
+    t("sleep-screen").style.display = "none";
+    while (DialogManager.isOpen()) {
+      var top = DialogManager.getActiveDialog();
+      DialogManager.close(top && top.id);
+      if (DialogManager.isOpen() && DialogManager.getActiveDialog() === top) break;
+    }
+    if ("player" === X.screen) {
+      X.episodeBrowserOpen && zn();
+      zi && On(!0);
+      X.channelsOpen && ro();
+      ui();
+      dt = 0;
+      ct();
+    } else if ("home" === X.screen && 0 === X.tab && F[X.channel]) Wt(F[X.channel], !0);
+    lastBackKeyDown = dt = Date.now();
+  }
+  /* Clave de contenido adulto: 4 números para poder activarlo. */
+  var pinState = null;
+  function pinHash(pin) {
+    var text = Q.id + ":" + pin,
+      hash = 5381;
+    for (var i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+    return hash.toString(36);
+  }
+  function openPin(steps, done) {
+    pinState = { steps: steps, at: 0, typed: "", last: "", done: done };
+    showPin(steps[0].title, 0, "");
+  }
+  function pinDigit(digit) {
+    var state = pinState;
+    if (!state) return;
+    state.typed += digit;
+    var step = state.steps[state.at];
+    if (state.typed.length < 4) return showPin(step.title, state.typed.length, "");
+    var typed = state.typed,
+      error = step.check ? step.check(typed, state.last) : "";
+    state.typed = "";
+    if (error) return showPin(step.title, 0, error);
+    state.last = typed;
+    if (++state.at < state.steps.length) return showPin(state.steps[state.at].title, 0, "");
+    closePin();
+    state.done(typed);
+  }
+  function pinErase() {
+    if (!pinState) return;
+    pinState.typed = pinState.typed.slice(0, -1);
+    showPin(pinState.steps[pinState.at].title, pinState.typed.length, "");
+  }
+  function pinIsWrong(pin) {
+    return pinHash(pin) === Q.adultPin ? "" : "Clave incorrecta. Prueba otra vez.";
+  }
+  function createPin(done) {
+    openPin(
+      [
+        { title: "Crea una clave de 4 números" },
+        {
+          title: "Repite la clave",
+          check: function (pin, first) {
+            return pin === first ? "" : "No coincide. Escríbela otra vez.";
+          },
+        },
+      ],
+      function (pin) {
+        Q.adultPin = pinHash(pin);
+        K($, Q);
+        done();
+      }
+    );
+  }
+  function unlockAdult(done) {
+    Q.adultPin ? openPin([{ title: "Escribe tu clave", check: pinIsWrong }], done) : createPin(done);
+  }
+  function changePin(done) {
+    if (!Q.adultPin) return createPin(done);
+    openPin([{ title: "Escribe tu clave actual", check: pinIsWrong }], function () {
+      createPin(done);
+    });
+  }
+  /* Fin: clave de contenido adulto. */
+  function closePin() {
+    pinState = null;
+    DialogManager.isOpen("adultPin") && DialogManager.close("adultPin");
+  }
+  function showPin(title, typed, error) {
+    var el = t("dialog-pin"),
+      dots = "",
+      i;
+    if (!el) {
+      el = e("div", "dialog-donaciones-overlay dialog-alerts");
+      el.id = "dialog-pin";
+      var box = e("div", "alerts-box pin-box"),
+        pad = e("div", "pin-pad");
+      box.appendChild(e("div", "alerts-title pin-title"));
+      box.appendChild(e("div", "pin-dots"));
+      box.appendChild(e("div", "pin-error"));
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Borrar", "0", "Cancelar"].forEach(function (label) {
+        var key = e("div", "pin-key focusable" + (label.length > 1 ? " is-word" : ""), label);
+        key._activate = function () {
+          "Borrar" === label ? pinErase() : "Cancelar" === label ? closePin() : pinDigit(Number(label));
+        };
+        bindMagicActivate(key);
+        pad.appendChild(key);
+      });
+      box.appendChild(pad);
+      el.appendChild(box);
+      t("dialog-donaciones").parentNode.appendChild(el);
+    }
+    for (i = 0; i < 4; i++) dots += i < typed ? "●" : "○";
+    el.querySelector(".pin-title").textContent = title;
+    el.querySelector(".pin-dots").textContent = dots;
+    el.querySelector(".pin-error").textContent = error;
+    DialogManager.isOpen("adultPin") ||
+      DialogManager.open("adultPin", el, {
+        returnFocus: X.focus,
+        initialFocus: el.querySelector(".pin-key"),
+        fallbackFocus: function () {
+          return X.focus || firstFocusable();
+        },
+        onClose: function () {
+          pinState = null;
+        },
+      });
+  }
+  /* Con la clave abierta los números del control también escriben. */
+  function pinKey(code) {
+    var digit = code >= 48 && code <= 57 ? code - 48 : code >= 96 && code <= 105 ? code - 96 : -1;
+    if (!pinState || digit < 0) return !1;
+    pinDigit(digit);
+    return !0;
   }
   /* Canal anterior y número directo. */
   var LIVE_BACK_MIN_MS = 5e3,
@@ -1870,7 +2408,7 @@
       }
       /* Rects are screen pixels, scroll offsets are layout pixels: a 720p web
          view scales the app, so the episode list stopped short of the focus. */
-      if (t.classList.contains("pe-episodes") || t.classList.contains("pe-seasons") || t.classList.contains("pcat-grid") || t.classList.contains("search-grid")) {
+      if (t.classList.contains("history-grid") || t.classList.contains("pe-episodes") || t.classList.contains("pe-seasons") || t.classList.contains("pcat-grid") || t.classList.contains("search-grid")) {
         if (i.height > 0) deltaY *= t.offsetHeight / i.height;
         if (i.width > 0) deltaX *= t.offsetWidth / i.width;
       }
@@ -2387,6 +2925,7 @@
                                   e && "search" === e.screen
                                     ? (lt("search"), rt(e.focus))
                                     : (lt("home"),
+                                      setTimeout(maybeShowDonationsNotice, 1500),
                                       bt(X.tab, !1),
                                       e && e.focus && at(e.focus)
                                         ? rt(e.focus)
@@ -2520,8 +3059,11 @@
     var t = e.keyCode || e.which,
       a = e.key || "",
       i = !0;
+    if (sleepKey() || pinKey(t)) return void (e.preventDefault && e.preventDefault());
     if ("welcome" === X.screen)
       return (vt(), void (e.preventDefault && e.preventDefault()));
+    lastLiveOver = !0;
+    if (twinKey(t, a)) return void (e.preventDefault && e.preventDefault());
     if (window.DialogManager && window.DialogManager.isOpen("urlKeyboard")) {
       if (461 === t || 27 === t || "Back" === a || "GoBack" === a || "Escape" === a) {
         lastBackKeyDown = Date.now();
@@ -2755,6 +3297,10 @@
         }
       }
       var isBlueKey = (406 === t || "ColorF3Blue" === a || "Blue" === a || 457 === t || "Info" === a);
+      if ((404 === t || "ColorF1Green" === a || "Green" === a) && "player" === X.screen) {
+        nextSleep();
+        return void (e.preventDefault && e.preventDefault());
+      }
       if (isBlueKey && "player" === X.screen) {
         toggleTelemetryHud();
         return void (e.preventDefault && e.preventDefault());
@@ -3008,6 +3554,7 @@
     } catch (e) {
       console.error("setFocus error:", e);
     }
+    setTimeout(openLastLive, 0);
     try {
       var i = t("home-tabs");
       i && (i.classList.add("is-expanded"), i.classList.remove("is-collapsed"));
@@ -4675,7 +5222,7 @@
                   P(
                     "resolveLive",
                     e.streamUrl
-                      ? { streamUrl: e.streamUrl, tsExt: liveTsExt, force: force ? 1 : 0 }
+                      ? { streamUrl: e.streamUrl, tsExt: liveTsExt, force: force ? 1 : 0, streamUa: e.ua || "", streamRef: e.ref || "" }
                       : { channelCode: e.channelCode, tsExt: liveTsExt, force: force ? 1 : 0 },
                     function (e, t) {
                       if (a === Nt && "home" === X.screen && 0 === X.tab) {
@@ -4776,7 +5323,9 @@
   function showLoadedChannels(list, done) {
     (jr(""), F.splice(0, F.length));
     for (var o = 0; o < list.length; o++)
-      ((list[o].index = o + 1), F.push(list[o]));
+      list[o].index = o + 1;
+    list = deadLast(list);
+    for (o = 0; o < list.length; o++) F.push(list[o]);
     ((X.channel = 0),
       Qt(liveFavoritesOnly),
       hr(),
@@ -4829,6 +5378,7 @@
             if (i === Dt) {
               var l = s && s.channels ? s.channels : [];
               if (!o && l.length) {
+                notePortalChannels(l);
                 1 === n && F.splice(0, F.length);
                 for (var d = {}, c = 0; c < F.length; c++)
                   F[c] && F[c].channelCode && (d[F[c].channelCode] = !0);
@@ -4867,6 +5417,7 @@
                     /* El último canal visto puede llegar en otra página: la
                        vista previa cambia junto con el nombre. */
                     : (isFirstPage || restored) && Wt(F[X.channel]));
+                openLastLive();
               }
               if (
                 (r ||
@@ -5088,6 +5639,8 @@
           (n.appendChild(r),
             n.appendChild(o),
             n.appendChild(s),
+            isDeadChannel(F[i]) &&
+              (n.classList.add("is-dead"), n.appendChild(e("div", "row-dead", "Sin señal"))),
             n.appendChild(star),
             i === X.channel && n.classList.add("is-current"),
             (n._activate = (function (e) {
@@ -9796,6 +10349,8 @@
             }
             t.appendChild(i);
           })(t, 754),
+          Ba(t, 838, "Al abrir la app", ["Inicio", "Último canal"], "openLive", X.playback.openLive),
+          Ba(t, 922, "Dormir", ["No", "30 min", "60 min", "90 min"], "sleep", 0),
           t
         );
       })()),
@@ -10643,7 +11198,7 @@
           t.appendChild(e("div", "pl-label", "Contenido +18")));
         var a = e(
           "div",
-          "sp-switch focusable " + (X.adultEnabled ? "on" : "off")
+          "sp-switch adult-switch focusable " + (X.adultEnabled ? "on" : "off")
         ),
           i = e(
             "div",
@@ -10651,24 +11206,39 @@
             X.adultEnabled
               ? "Activo: se mostrarán categorías y canales +18."
               : "Desactivado: se ocultarán categorías y canales +18."
-          );
-        return (
-          (a._activate = function () {
-            ((X.adultEnabled = !X.adultEnabled),
+          ),
+          pinBtn = e("div", "dg-btn focusable pin-change", Q.adultPin ? "Cambiar clave" : "Crear clave"),
+          setAdult = function (on) {
+            ((X.adultEnabled = on),
               (Q.adultEnabled = X.adultEnabled),
               K($, Q),
               (a.className =
-                "sp-switch focusable " + (X.adultEnabled ? "on" : "off")),
+                "sp-switch adult-switch focusable " + (X.adultEnabled ? "on" : "off")),
               (i.textContent = X.adultEnabled
                 ? "Activo: se mostrarán categorías y canales +18."
                 : "Desactivado: se ocultarán categorías y canales +18."),
               Qt(liveFavoritesOnly),
               hr(X.channel),
               Yt(X.adultEnabled ? "Contenido +18 habilitado" : "Contenido +18 oculto"),
+              (pinBtn.textContent = Q.adultPin ? "Cambiar clave" : "Crear clave"),
               rt(a));
+          };
+        return (
+          (a._activate = function () {
+            X.adultEnabled ? setAdult(!1) : unlockAdult(function () { setAdult(!0); });
+          }),
+          (pinBtn._activate = function () {
+            changePin(function () {
+              pinBtn.textContent = "Cambiar clave";
+              Yt("Clave guardada");
+            });
           }),
           t.appendChild(a),
           t.appendChild(i),
+          t.appendChild(pinBtn),
+          t.appendChild(
+            e("div", "pl-note pin-note", "Para volver a mostrar el contenido +18 hará falta esta clave de 4 números.")
+          ),
           t
         );
       })()),
@@ -10869,6 +11439,10 @@
         (d._group = r),
         (d._index = l),
         (d._activate = function () {
+          if ("sleep" === this._group) {
+            setSleep(30 * this._index);
+            return Yt(sleepLabel());
+          }
           ("streamMode" === this._group
             ? ((X.playback.streamMode =
               1 === this._index ? "smooth" : "normal"),
@@ -10990,22 +11564,23 @@
     (t.appendChild(a), t.appendChild(e("div", "history-rule")));
     var r = [];
     if ("history" === We) r = Q.history || [];
-    else if ("favs" === We)
-      for (var o = 0; o < l.length; o++)
-        X.favs &&
-          X.favs[l[o].id] &&
-          r.push({
-            id: l[o].id,
-            title: l[o].title,
-            poster: l[o].poster || l[o].cover,
-            series: x(l[o]),
-            position: 0,
-          });
+    else if ("favs" === We) {
+      r = favoriteList();
+      completeFavorites(function () {
+        "settings" === X.screen && "favs" === We && t.parentNode && t.classList.contains("is-active") && Ua("history", !1);
+      });
+      /* Un favorito ya empezado se abre donde se dejó. */
+      r = r.map(function (fav) {
+        for (var h = 0; h < (Q.history || []).length; h++)
+          if (String(Q.history[h].id) === fav.id) return Q.history[h];
+        return fav;
+      });
+    }
     var s = e("div", "history-total", "Total ");
     (s.appendChild(e("span", null, String(r.length))), t.appendChild(s));
-    var d = e("div", "history-grid");
+    var d = e("div", "history-grid scrollable");
     if (r.length)
-      for (var c = 0; c < r.length && c < 30; c++)
+      for (var c = 0; c < r.length; c++)
         (function (t) {
           var a = e("div", "history-card focusable"),
             i = document.createElement("img");
@@ -11020,7 +11595,9 @@
             ),
             wirePosterFailover(i, null, t, !1),
             a.appendChild(i));
-          var n = t.series
+          var n = !t.updatedAt
+            ? t.series ? "Serie" : "Película"
+            : t.series
             ? "Ya miró hasta " +
             (t.episodeNumber ? "epis. " + t.episodeNumber : "un episodio") +
             (t.position ? " · " + ai(t.position) : "")
@@ -11031,6 +11608,14 @@
             ),
             (a._activate = function () {
               cn(t);
+            }),
+            /* La última fila es el final: abajo no salta al menú lateral. */
+            (a._onMove = function (dir) {
+              var cards = d.children,
+                last = cards[cards.length - 1];
+              if ("down" !== dir || last.offsetTop > a.offsetTop + a.offsetHeight) return !1;
+              last.offsetTop > a.offsetTop && rt(last);
+              return !0;
             }),
             d.appendChild(a));
         })(r[c]);
@@ -11989,6 +12574,7 @@
         ? /^(pt|por)|portu/.test(a)
         : "en" === i && /^(en|eng|ing)|ingl/.test(a);
   }
+  var HISTORY_MAX = 100;
   function sn(e, t, a) {
     /* El progreso es del capitulo que esta sonando. Al cambiar de capitulo
        X.playerEpisode ya apunta al nuevo cuando se guarda el viejo, y el nuevo
@@ -12016,7 +12602,7 @@
           ],
           l = Q.history || [],
           d = 0;
-          d < l.length && s.length < 30;
+          d < l.length && s.length < HISTORY_MAX;
           d++
         )
           String(l[d].id) !== o && s.push(l[d]);
@@ -12517,6 +13103,7 @@
     t("psv-btn-next").style.display = xNextEpisode() ? "" : "none";
     label.textContent = "Modo Fluido: " + (xMenuSmooth() ? "Sí" : "No");
     t("psv-screen-label").textContent = "Pantalla: " + (formats[tn] || "Original");
+    showSleepLabels();
   }
   function xMenuMove(button, direction) {
     var all = hi.querySelectorAll(".psv-btn"),
@@ -12555,6 +13142,10 @@
           Kn();
           Dn();
           sr();
+        },
+        "psv-btn-sleep": function () {
+          nextSleep();
+          Dn();
         },
         "psv-btn-next": function () {
           var next = xNextEpisode();
@@ -13328,6 +13919,7 @@
       !(end > 60 && at > 60 && left > 0 && left <= 10) ||
       "player" !== X.screen ||
       "vod" !== X.playerMode ||
+      sleepMinutes < 0 ||
       zi || ji || Ye || Ht || Ut ||
       X.episodeBrowserOpen ||
       xNextCancelled === key ||
@@ -13423,6 +14015,7 @@
       jr("El vídeo se cortó. Probá de nuevo o cambiá de modo.");
       return;
     }
+    if (sleepMinutes < 0) return sleepNow();
     if (xNextCancelled && xNextCancelled === xDurationKey(e, currentEpisode)) {
       jr("Fin del episodio");
       return;
@@ -14300,6 +14893,7 @@
       ["<i class='vod-up'></i><i class='vod-down'></i>", "Cambiar canal", ""],
       ["<i class='vod-left'></i>", "Lista de canales", ""],
       ["<i class='vod-right'></i>", "Canal anterior", "pi-back"],
+      ["<i class='key-green'></i>", "Dormir: No", "sleep-label"],
     ].forEach(function (tip) {
       var box = e("div", "vod-tip"),
         key = e("span", "vod-key");
@@ -15062,6 +15656,7 @@
               (u.style.backgroundPosition = "center"));
           var v = e("div", "num", r(F[channelIndex].index || channelIndex + 1)),
             f = e("div", "nm", F[channelIndex].name),
+            down = isDeadChannel(F[channelIndex]),
             h = e("div", "epg", F[channelIndex].now || "En vivo"),
             m = e(
               "button",
@@ -15078,6 +15673,7 @@
             p.appendChild(f),
             p.appendChild(h),
             p.appendChild(m),
+            down && (p.classList.add("is-dead"), p.insertBefore(e("div", "row-dead", "Sin señal"), m)),
             channelIndex === X.channel && p.classList.add("is-current"),
             (p._activate = (function (e) {
               return function () {
@@ -16271,7 +16867,7 @@
               (ptP.firstFrameMs = Date.now() - ptP.playT0);
           } catch (e) { }
           (clearLiveStallWatch(),
-            "live" === X.playerMode && (logLive("play"), rememberLiveTs(), noteLivePlaying(), ao()),
+            "live" === X.playerMode && (logLive("play"), rememberLiveTs(), noteLivePlaying(), noteChannelUp(F[X.channel]), ao()),
             "live" === X.playerMode &&
             (resetLiveLatencyGuard(),
               (liveStallLastTime = Number(xe.currentTime) || 0)),
@@ -16286,7 +16882,8 @@
             "live" === X.playerMode && (watchLiveStall(20e3), watchLiveFreeze()));
         }),
         (xe.onended = function () {
-          "vod" === X.playerMode && Qn();
+          if ("vod" !== X.playerMode) return;
+          sleepMinutes < 0 && !(X.playerItem && x(X.playerItem)) ? sleepNow() : Qn();
         }),
         (xe.ontimeupdate = function () {
           /* Marca si este stream llegó a mostrar al menos un cuadro de vídeo.
@@ -16810,6 +17407,15 @@
       (Dr(), jr(""), Gn());
     }
   }
+  /* portal100008: el portal ya no tiene ese título, reintentar no sirve. */
+  function resolveErrorText(item, error) {
+    if (/portal100008/.test(error || ""))
+      return x(item)
+        ? "Este capítulo ya no está disponible en el servidor. Prueba con otro."
+        : "Esta película ya no está disponible en el servidor. Prueba con otra.";
+    return "No se pudo resolver el título" + (error ? ": " + error : "");
+  }
+  /* Fin: texto del error. */
   function Qr(e, t) {
     var a = yr;
     function i() {
@@ -16960,9 +17566,7 @@
         if (resErr || !n || !1 === n.returnValue)
           return (
             logVod("sin señal", Ka(svcError || "")),
-            (X.streamError =
-              "No se pudo resolver el título" +
-              (svcError ? ": " + svcError : "")),
+            (X.streamError = resolveErrorText(e, svcError)),
             jr(X.streamError),
             t("")
           );
@@ -17411,6 +18015,13 @@
     var secs = liveFreezeSecs;
     liveFreezeSecs = 0;
     secs >= 3 && logLive("congelado", null, liveFreezeCh, { frz: secs, ahead: liveFreezeAhead });
+    /* Un canal público que se congela seguido: se ofrece la otra señal. */
+    if (secs >= 3 && (liveFrozenTotal += secs) >= 20) {
+      var frozen = F[X.channel];
+      setTimeout(function () {
+        offerLiveTwin(frozen);
+      }, 0);
+    }
   }
   function endLiveFreeze() {
     if (!liveFreezeTimer) return;
@@ -17452,6 +18063,7 @@
   function probeLiveStart(url) {
     var run = ++liveProbeRun,
       gone = 0,
+      isPublic = /^https?:/i.test((F[X.channel] || {}).streamUrl || ""),
       arm = function (ms) {
         liveProbeTimer = setTimeout(ask, ms);
       },
@@ -17467,9 +18079,15 @@
         );
       },
       answer = function (status) {
-        if (!active() || (status >= 200 && status < 300)) return;
-        if (404 !== status && 410 !== status) return arm(3e3);
-        if (++gone < 2) return arm(2e3);
+        if (!active()) return;
+        /* Hay canales que el servidor prende y apaga: un acierto no alcanza
+           mientras la imagen no arranque. */
+        if (status >= 200 && status < 300) return arm(6e3);
+        /* Un canal público no usa sesión: un bloqueo o un servidor caído
+           también cuentan, con una respuesta más de margen. */
+        var missing = 404 === status || 410 === status;
+        if (!missing && (!isPublic || 409 === status || 429 === status)) return arm(3e3);
+        if (++gone < (missing ? 2 : 3)) return arm(2e3);
         clearLiveStallWatch();
         logLive("gone" + status);
         if (liveStallRetries < 1) {
@@ -17480,6 +18098,7 @@
         liveNoStart = !0;
         Dr();
         jr("Este canal no está disponible ahora. Pulsa arriba o abajo para cambiar de canal.");
+        liveChannelFailed(F[X.channel], !0);
       },
       ask = function () {
         liveProbeTimer = null;
@@ -17577,7 +18196,15 @@
       /* Si la reproducción en vivo tiene buffer saludable (más de 1.5s por
          delante) y readyState >= 3, el canal está fluyendo normalmente y
          NO se debe interrumpir ni recargar. */
-      if ("live" === X.playerMode && end > cur + 1.5 && xe.readyState >= 3) {
+      /* Salvo que la imagen lleve quieta todo ese rato: algunos televisores se
+         quedan clavados con vídeo cargado y no vuelven solos (RPT-28FB). Se
+         recarga el canal, sin tocar la posición. */
+      if (
+        "live" === X.playerMode &&
+        end > cur + 1.5 &&
+        xe.readyState >= 3 &&
+        (mark || liveFreezeSecs < 15)
+      ) {
         watchLiveStall(delay);
         return;
       }
@@ -17616,6 +18243,7 @@
         liveNoStart = !0;
         Dr();
         jr("El canal no responde. Prueba con otro canal o vuelve a intentarlo más tarde.");
+        liveChannelFailed(F[X.channel], !0);
         return;
       }
       logLive("freeze" + (xe.readyState || 0));
@@ -17633,11 +18261,13 @@
         if (idx >= 0) X.channel = idx;
       }
       noteLiveChannel(e);
+      closeTwinDialog();
       /* Se guarda solo cuando el canal realmente empieza a reproducirse, no
          al recorrer la lista con el cursor. */
       rememberLiveChannel();
       liveStallChannel !== X.channel &&
         ((liveStallChannel = X.channel),
+          (liveFrozenTotal = 0),
           (liveStallRetries = 0),
           (liveStallLastTime = -1),
           (liveStallStableSince = 0),
@@ -17662,7 +18292,7 @@
           P(
             "resolveLive",
             e.streamUrl
-              ? { streamUrl: e.streamUrl, channelCode: e.channelCode || "", force: force ? 1 : 0, name: e.name || "", tsExt: liveTsExt }
+              ? { streamUrl: e.streamUrl, channelCode: e.channelCode || "", force: force ? 1 : 0, name: e.name || "", tsExt: liveTsExt, streamUa: e.ua || "", streamRef: e.ref || "" }
               : { channelCode: e.channelCode, force: force ? 1 : 0, name: e.name || "", tsExt: liveTsExt },
             function (errLive, resPayload) {
               if (t === Zr) {
@@ -17678,6 +18308,7 @@
                     : ("No se pudo conectar con la señal" + (errLive ? ": " + errLive : ""));
                   X.streamError = errMsg;
                   jr(X.streamError);
+                  is200001 || liveChannelFailed(e);
                   if (is200001 && "live" === X.playerMode && !window.__liveRetrying200001) {
                     window.__liveRetrying200001 = true;
                     eo = setTimeout(function () {

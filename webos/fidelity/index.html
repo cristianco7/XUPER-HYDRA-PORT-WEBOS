@@ -6,9 +6,9 @@
      1920px design canvas; app.js scales that canvas to the actual display. -->
 <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Xuper Port webOS</title>
-<link rel="stylesheet" href="css/style.css?v=3.1.183">
-<link rel="stylesheet" href="css/ui-refresh.css?v=3.1.183">
-<link rel="stylesheet" href="css/clean.css?v=3.1.183">
+<link rel="stylesheet" href="css/style.css?v=3.1.184">
+<link rel="stylesheet" href="css/ui-refresh.css?v=3.1.184">
+<link rel="stylesheet" href="css/clean.css?v=3.1.184">
 <!-- webOS 1.0-3.5 polyfills for legacy WebKit / Chromium -->
 <script>
 if (typeof Symbol === 'undefined') {
@@ -102,7 +102,7 @@ if (!Array.prototype.findIndex) {
   <section id="screen-welcome" class="screen is-active">
     <div class="welcome-logo"><img src="images/logo-mark.png" alt="Xuper Port webOS"></div>
     <div class="welcome-name">Xuper Port webOS</div>
-    <div class="welcome-version">v3.1.183</div>
+    <div class="welcome-version">v3.1.184</div>
     <div class="welcome-loading"><img id="welcome-loading-img" alt="" src="assets/original/welcome/img_welcome_loading1.png"></div>
     <div class="welcome-free">100% GRATIS · Prohibida su venta · Grupo oficial: t.me/+9f4I_N2BqddkZGYx</div>
   </section>
@@ -266,6 +266,7 @@ if (!Array.prototype.findIndex) {
       <button class="psv-btn focusable" id="psv-btn-config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6.5 12h4M13.5 12h4M6.5 15.5h7M16.5 15.5h1"/></svg><span>Audio y subtítulos</span></button>
       <button class="psv-btn focusable" id="psv-btn-screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg><span id="psv-screen-label">Pantalla: Original</span></button>
       <button class="psv-btn focusable" id="psv-btn-mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9c3-3 6 3 9 0s6-3 9 0M3 15c3-3 6 3 9 0s6-3 9 0"/></svg><span id="psv-mode-label">Modo Fluido: No</span></button>
+      <button class="psv-btn focusable" id="psv-btn-sleep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z"/></svg><span class="sleep-label">Dormir: No</span></button>
       <button class="psv-btn focusable" id="psv-btn-next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l11 7-11 7zM19.5 5v14"/></svg><span>Siguiente episodio</span></button>
     </div>
   </section>
@@ -486,6 +487,6 @@ if (!Array.prototype.findIndex) {
 <script src="config/api.js"></script>
 <!-- Marca de agua de distribución: lo genera tools/build-ipk.ps1 -Channel. -->
 <script src="js/build-channel.js"></script>
-<script src="js/app.js?v=3.1.183"></script>
+<script src="js/app.js?v=3.1.184"></script>
 </body>
 </html>

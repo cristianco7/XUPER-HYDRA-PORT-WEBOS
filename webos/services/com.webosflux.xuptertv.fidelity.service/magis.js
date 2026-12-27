@@ -2656,6 +2656,25 @@ function getLiveCategories(e) {
     );
   });
 }
+/* La coma que separa el nombre es la primera fuera de las comillas: algunas
+   listas llevan comas dentro del navegador que exigen. */
+function m3uNameAt(line) {
+  var quoted = !1;
+  for (var i = 0; i < line.length; i++) {
+    if ('"' === line.charAt(i)) quoted = !quoted;
+    else if ("," === line.charAt(i) && !quoted) return i;
+  }
+  return line.indexOf(",");
+}
+/* Navegador y origen que pide la lista. Sin ellos muchos servidores responden
+   403. Un valor con caracteres no válidos se descarta. */
+function streamHeaders(r) {
+  var out = {},
+    valid = /^[\x20-\x7e]{1,300}$/;
+  if (valid.test(String(r.streamUa || ""))) out["User-Agent"] = String(r.streamUa);
+  if (valid.test(String(r.streamRef || ""))) out.Referer = String(r.streamRef);
+  return out;
+}
 function parseM3u(e) {
   for (
     var r = (e || "").split(/\r?\n/), t = [], n = null, s = 0;
@@ -2664,8 +2683,10 @@ function parseM3u(e) {
   ) {
     var a = r[s].trim();
     if (0 === a.indexOf("#EXTINF:")) {
-      var o = a.indexOf(","),
+      var o = m3uNameAt(a),
         i = a.slice(8, o > 0 ? o : void 0),
+        ua = /http-user-agent="([^"]+)"/i.exec(i),
+        ref = /http-referrer="([^"]+)"/i.exec(i),
         l = o > 0 ? a.slice(o + 1).trim() : "",
         u = /tvg-logo=["']([^"']+)["']/i.exec(i),
         d = /group-title=["']([^"']+)["']/i.exec(i),
@@ -2680,7 +2701,11 @@ function parseM3u(e) {
           now: "En vivo",
           fav: !1,
         }));
-    } else
+      ua && (n.ua = ua[1]);
+      ref && (n.ref = ref[1]);
+    } else if (n && /^#EXTVLCOPT:http-(user-agent|referrer)=./i.test(a))
+      n[/^#EXTVLCOPT:http-user/i.test(a) ? "ua" : "ref"] = a.slice(a.indexOf("=") + 1).trim();
+    else
       0 === a.indexOf("#EXTGRP:") && n && "Addon" === n.group
         ? (n.group = a.slice(8).trim() || "Addon")
         : a &&
@@ -3033,6 +3058,7 @@ module.exports = {
   liveSignHeaders: liveSignHeaders,
   fetchM3u: fetchM3u,
   parseM3u: parseM3u,
+  streamHeaders: streamHeaders,
   call: call,
   post: post,
   ensureSession: ensureSession,

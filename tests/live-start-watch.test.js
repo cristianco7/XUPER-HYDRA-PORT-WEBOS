@@ -41,8 +41,9 @@ function video() {
 function player(version) {
   var box = {
     X: { playerMode: 'live', screen: 'player', channel: 0, streamError: '' }, F: [{ name: 'A' }],
-    xe: video(), logs: [], reloads: 0, status: '', stored: {},
-    liveStallTimer: null, liveWatchSample: 0, liveUserPaused: false, liveStallRetries: 0,
+    xe: video(), logs: [], reloads: 0, status: '', stored: {}, failed: 0,
+    liveChannelFailed: function () { box.failed++; }, noteChannelUp: function () {},
+    liveStallTimer: null, liveWatchSample: 0, liveUserPaused: false, liveStallRetries: 0, liveFreezeSecs: 0,
     navigator: { userAgent: version < 3 ? 'Web0S Safari/537' : 'Web0S Chrome/79.0' },
     xWebosVersion: function () { return version; }
   };
@@ -82,6 +83,7 @@ test('a channel that never starts is reloaded twice and then explained', functio
   assert.match(box.status, /no responde/i);
   assert.equal(box.liveNoStart, true, 'later player events must not cover the message');
   assert.equal(box.logs.filter(function (e) { return /^nostart/.test(e); }).length, 1);
+  assert.equal(box.failed, 1, 'the channel is marked once');
   assert.equal(box.liveTsExt, 0, 'newer TVs never change the address format');
 });
 
@@ -249,4 +251,64 @@ test('a frozen preview reloads at most twice, a moving or hidden one never', fun
 test('every screen change goes through the preview check', function () {
   assert.match(block('  function lt(e) {', '  var dt = 0,'), /syncPreviewScreen\(e\)/);
   assert.match(app, /rememberLiveTs\(\)/);
+});
+
+test('a public channel that is blocked or down is explained in seconds', function () {
+  [[403], [502]].forEach(function (answers) {
+    var box = player(6);
+    box.F[0].streamUrl = 'http://public.example/a.m3u8';
+    box.answers = answers;
+    box.start();
+    box.tick(35000);
+    assert.equal(box.reloads, 1, 'it gets a second chance');
+    assert.equal(box.failed, 1, answers[0] + ' marks it');
+    assert.match(box.status, /no está disponible/i);
+  });
+});
+
+test('a portal channel, a rejected one or an ESPN signal keep the full wait', function () {
+  [['', 403], ['http://public.example/a.m3u8', 409], ['tvplus:espn3', 403]].forEach(function (item) {
+    var box = player(6);
+    box.F[0].streamUrl = item[0];
+    box.answers = [item[1]];
+    box.start();
+    box.tick(35000);
+    assert.equal(box.failed, 0, item.join(' '));
+  });
+});
+
+function loaded(box, ahead) {
+  box.xe.readyState = 4;
+  box.xe.currentTime = 585.9;
+  box.xe.buffered = { length: 1, end: function () { return box.xe.currentTime + ahead; } };
+  box.to = function () { box.reloads++; };
+}
+test('a picture that stays still with video loaded is reloaded, without moving the position', function () {
+  var box = player(11);
+  loaded(box, 30);
+  box.watchLiveStall(20000);
+  box.liveFreezeSecs = 19;
+  box.tick(20000);
+  assert.equal(box.reloads, 1);
+  assert.equal(box.xe.currentTime, 585.9, 'never seeks');
+  assert.ok(box.logs.indexOf('reload') >= 0, 'the report shows it');
+});
+test('a channel with video loaded is left alone if it moves, starts, or was paused', function () {
+  ['moves', 'short stop', 'starts', 'paused'].forEach(function (why) {
+    var box = player(11);
+    loaded(box, 30);
+    box.liveFreezeSecs = why === 'short stop' ? 5 : why === 'moves' ? 0 : 19;
+    if (why === 'paused') { box.xe.paused = true; box.liveUserPaused = true; }
+    box.watchLiveStall(20000, why === 'starts' ? 1 : 0);
+    if (why === 'moves') box.xe.currentTime += 19;
+    box.tick(20000);
+    assert.equal(box.reloads, 0, why);
+  });
+});
+test('a channel that comes and goes on the server is still recognised as missing', function () {
+  var box = player(6);
+  box.answers = [200, 404];
+  box.start();
+  box.tick(24000);
+  assert.match(box.status, /no está disponible/i);
 });
