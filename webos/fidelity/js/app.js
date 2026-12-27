@@ -1552,27 +1552,54 @@
     return good.concat(dead);
   }
   /* El mismo canal con otro nombre: "Caracol TV (1080p)" y "CARACOL COL HD". */
-  function channelNameKey(name) {
+  function plainChannelName(name) {
     return o(name || "")
       .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
-      .replace(/\b(full hd|fhd|uhd|hd|sd|4k)\b\+?/g, " ")
+      .replace(/\b(full hd|fhd|uhd|hd|sd|4k)\b\+?/g, " ");
+  }
+  function channelNameKey(name) {
+    return plainChannelName(name)
       .replace(/\b(latin america|latinoamerica|colombia|col|argentina|south|canal|tv)\b/g, " ")
       .replace(/\buno\b/g, "1")
       .replace(/\+/g, " plus ")
       .replace(/[^a-z0-9]+/g, " ")
       .replace(/^\s+|\s+$/g, "");
   }
-  var portalByName = {};
+  /* Copias de un canal del portal ("CHV HD", "CHV FHD"): solo cambia la
+     calidad. El país se conserva: CANAL 13 COL no es CANAL 13 ARGENTINA. */
+  var portalByName = {},
+    portalCopies = {},
+    portalGone = {};
+  function portalCopyKey(name) {
+    return plainChannelName(name).replace(/\s+/g, " ").replace(/^ | $/g, "");
+  }
+  function notePortalCopy(ch) {
+    var key = portalCopyKey(ch.name),
+      copies = portalCopies[key] || (portalCopies[key] = []);
+    for (var i = 0; i < copies.length; i++) if (copies[i].channelCode === ch.channelCode) return;
+    copies.push({ name: ch.name, channelCode: ch.channelCode, logo: ch.logo || "" });
+  }
+  function portalTwin(ch) {
+    var copies = portalCopies[portalCopyKey(ch.name)] || [],
+      best = null;
+    if (!portalGone[ch.channelCode]) return null;
+    for (var i = 0; i < copies.length; i++)
+      if (!portalGone[copies[i].channelCode] && (!best || (/\bfhd\b/i.test(copies[i].name) && !/\bfhd\b/i.test(best.name))))
+        best = copies[i];
+    return best;
+  }
   function notePortalChannels(list) {
     for (var i = 0; i < list.length; i++) {
       var ch = list[i],
         key = ch && ch.channelCode && !ch.streamUrl ? channelNameKey(ch.name) : "";
+      key && !isAdultLiveChannel(ch) && notePortalCopy(ch);
       if (key.length < 3 || portalByName[key] || isAdultLiveChannel(ch)) continue;
       portalByName[key] = { name: ch.name, channelCode: ch.channelCode, logo: ch.logo || "" };
     }
   }
   function liveTwin(ch) {
-    if (!ch || !ch.streamUrl) return null;
+    if (!ch) return null;
+    if (!ch.streamUrl) return portalTwin(ch);
     if (/^tvplus:/i.test(ch.streamUrl))
       return ch.channelCode
         ? { name: ch.name, channelCode: ch.channelCode, streamUrl: "", logo: ch.logo || "" }
@@ -1593,7 +1620,7 @@
   /* Se ofrece una sola vez por canal: nunca cambia sin que lo elija. */
   function offerLiveTwin(ch) {
     var twin = liveTwin(ch),
-      key = deadStreamKey(ch);
+      key = deadStreamKey(ch) || (ch && ch.channelCode);
     if (
       !twin ||
       twinOffered[key] ||
@@ -1645,6 +1672,14 @@
   function useLiveTwin(ch, twin) {
     var at = F.indexOf(ch);
     if (at < 0) return;
+    /* Un canal del portal ya tiene su lugar en la lista: se va a él. */
+    for (var i = 0; !ch.streamUrl && i < F.length; i++)
+      if (F[i].channelCode === twin.channelCode && !F[i].streamUrl) {
+        X.channel = i;
+        liveStallChannel = -1;
+        to(F[i], !0);
+        return pi();
+      }
     F[at] = {
       name: twin.name,
       channelCode: twin.channelCode,
@@ -1660,7 +1695,10 @@
     to(F[at], !0);
     pi();
   }
-  function liveChannelFailed(ch) {
+  /* missing: el servidor no tiene el canal (404 o 410) o no arrancó tras los
+     reintentos. Un error del portal o de conexión no cuenta. */
+  function liveChannelFailed(ch, missing) {
+    if (missing && ch && !ch.streamUrl) portalGone[ch.channelCode] = 1;
     if (noteChannelDown(ch)) {
       Qt(liveFavoritesOnly);
       X.channelsOpen && hr(X.channel);
@@ -18041,7 +18079,10 @@
         );
       },
       answer = function (status) {
-        if (!active() || (status >= 200 && status < 300)) return;
+        if (!active()) return;
+        /* Hay canales que el servidor prende y apaga: un acierto no alcanza
+           mientras la imagen no arranque. */
+        if (status >= 200 && status < 300) return arm(6e3);
         /* Un canal público no usa sesión: un bloqueo o un servidor caído
            también cuentan, con una respuesta más de margen. */
         var missing = 404 === status || 410 === status;
@@ -18057,7 +18098,7 @@
         liveNoStart = !0;
         Dr();
         jr("Este canal no está disponible ahora. Pulsa arriba o abajo para cambiar de canal.");
-        liveChannelFailed(F[X.channel]);
+        liveChannelFailed(F[X.channel], !0);
       },
       ask = function () {
         liveProbeTimer = null;
@@ -18202,7 +18243,7 @@
         liveNoStart = !0;
         Dr();
         jr("El canal no responde. Prueba con otro canal o vuelve a intentarlo más tarde.");
-        liveChannelFailed(F[X.channel]);
+        liveChannelFailed(F[X.channel], !0);
         return;
       }
       logLive("freeze" + (xe.readyState || 0));

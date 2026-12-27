@@ -272,7 +272,7 @@ Los controles de navegación de canales en vivo, el sistema de favoritos y el ca
      y pasa al final de la lista durante 1, 3 y luego 7 días. Conserva su número y se puede abrir igual;
      si vuelve a dar video, la marca se borra. Tres canales distintos fallando seguidos no marcan nada: es la conexión.
    - Si existe otra señal del mismo canal se ofrece un aviso, una sola vez por canal. **Nunca se cambia de señal sin que
-     el espectador lo elija.** Con el aviso abierto el control maneja solo el aviso (`twinKey`).
+     el espectador lo elija.** En los canales del portal solo se ofrece si el servidor no tiene el canal (404/410) o no arrancó tras los reintentos. Con el aviso abierto el control maneja solo el aviso (`twinKey`).
    - `parseM3u` conserva `http-user-agent` / `http-referrer` y `resolveLive` los envía al proxy (`streamHeaders`).
    - "Al abrir la app: Último canal" viene **apagado** y se cancela con cualquier tecla.
 6. **Temporizador para dormir y clave +18:**

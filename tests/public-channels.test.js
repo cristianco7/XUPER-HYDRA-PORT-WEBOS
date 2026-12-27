@@ -92,3 +92,46 @@ test('with the notice open the remote drives the notice, and Back still closes i
   open = false;
   assert.equal(box.twinKey(39, ''), false);
 });
+function portal(box, names) {
+  var list = names.map(function (n, i) { return { name: n, channelCode: 'c' + i }; });
+  box.notePortalChannels(list);
+  box.notePortalChannels(list);
+  return list;
+}
+test('a portal channel the server lost offers another copy, one after another', function () {
+  var box = tv(), list = portal(box, ['CHV HD', 'CHV HD+', 'CHV FHD', 'ChileVision HD']);
+  assert.equal(box.liveTwin(list[0]), null, 'nothing while it is not confirmed as missing');
+  box.portalGone.c0 = 1;
+  assert.equal(box.liveTwin(list[0]).name, 'CHV FHD', 'the full HD copy goes first');
+  box.portalGone.c2 = 1;
+  assert.equal(box.liveTwin(list[2]).name, 'CHV HD+', 'never one that already failed');
+  box.portalGone.c1 = 1;
+  assert.equal(box.liveTwin(list[1]), null);
+});
+test('channels of another country or number are not the same channel', function () {
+  var box = tv(), list = portal(box, ['CANAL 13 COL HD', 'CANAL 13 ARGENTINA HD', 'CANAL 13 CHILE HD+', 'DSports HD', 'DSports 2 HD', 'DSports + HD']);
+  list.forEach(function (c) { box.portalGone = {}; box.portalGone[c.channelCode] = 1; assert.equal(box.liveTwin(c), null, c.name); });
+});
+test('only a missing answer from the server marks a portal channel', function () {
+  var offered = [], box = { portalGone: {}, noteChannelDown: function () { return false; }, offerLiveTwin: function (c) { offered.push(c.name); }, X: {}, Qt: function () {}, hr: function () {}, liveFavoritesOnly: false };
+  vm.createContext(box);
+  vm.runInContext(cut('  function liveChannelFailed(', '  /* --- Canal recordado'), box);
+  box.liveChannelFailed({ name: 'A', channelCode: 'a' });
+  assert.equal(box.portalGone.a, undefined, 'a slow channel or a portal error is not a missing one');
+  box.liveChannelFailed({ name: 'B', channelCode: 'b' }, true);
+  assert.equal(box.portalGone.b, 1);
+  assert.match(app, /no está disponible ahora[^\n]+\n\s+liveChannelFailed\(F\[X\.channel\], !0\)/);
+});
+test('changing the signal of a portal channel goes to that channel and keeps the list', function () {
+  var F = [{ name: 'CHV HD', channelCode: 'a' }, { name: 'CHV FHD', channelCode: 'b' }], opened = [];
+  var box = { F: F, X: { channel: 0 }, liveStallChannel: 0, to: function (c) { opened.push(c.name); }, pi: function () {} };
+  vm.createContext(box);
+  vm.runInContext(cut('  function useLiveTwin(', '  function liveChannelFailed('), box);
+  box.useLiveTwin(F[0], { name: 'CHV FHD', channelCode: 'b' });
+  assert.equal(box.X.channel, 1);
+  assert.equal(F[0].name, 'CHV HD');
+  assert.deepEqual(opened, ['CHV FHD']);
+});
+test('a channel that never started after its retries also offers another copy', function () {
+  assert.match(app, /El canal no responde\.[^\n]+\n\s+liveChannelFailed\(F\[X\.channel\], !0\)/);
+});

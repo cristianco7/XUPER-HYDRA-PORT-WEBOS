@@ -305,3 +305,10 @@ test('a channel with video loaded is left alone if it moves, starts, or was paus
     assert.equal(box.reloads, 0, why);
   });
 });
+test('a channel that comes and goes on the server is still recognised as missing', function () {
+  var box = player(6);
+  box.answers = [200, 404];
+  box.start();
+  box.tick(24000);
+  assert.match(box.status, /no está disponible/i);
+});
