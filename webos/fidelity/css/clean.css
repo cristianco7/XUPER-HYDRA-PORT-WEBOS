@@ -7115,3 +7115,8 @@ body.is-focused {
 .sp-switch {
   top: 538px;
 }
+.dg-reasons-text {
+  font-size: 30px;
+  line-height: 50px;
+  color: rgba(255, 255, 255, .8);
+}
