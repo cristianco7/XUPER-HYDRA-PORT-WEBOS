@@ -242,6 +242,15 @@ function resetSessionAfterLiveFailure() {
     (liveResolveCache = {}),
     clearStoredSession());
 }
+/* El servidor de video rechaza a este espectador aunque el portal renueve: la
+   proxima apertura activa una sesion nueva. La propia no se toca. */
+function renewLiveIdentity() {
+  if (session.manual) return;
+  carriedLiveSeed = null;
+  liveRotations = {};
+  session.isShared = !1;
+  resetSessionAfterLiveFailure();
+}
 var queue = [],
   fastQueue = [],
   lastCallAt = 0,
@@ -3065,6 +3074,7 @@ module.exports = {
   setManualSession: setManualSession,
   sessionKind: sessionKind,
   resetSessionAfterLiveFailure: resetSessionAfterLiveFailure,
+  renewLiveIdentity: renewLiveIdentity,
   loginSharedAccount: loginSharedAccount,
   resetIdentity: resetIdentity,
   setKinoBearer: setKinoBearer,

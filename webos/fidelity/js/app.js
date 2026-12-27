@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.185";
+  var APP_VERSION = "3.1.186";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -11974,7 +11974,8 @@
         (live.sameSession || 0) +
         " | misma credencial CDN " +
         (live.sameToken || 0) +
-        (live.replaced ? " | rechazos de un canal ya cerrado " + live.replaced : "")
+        (live.replaced ? " | rechazos de un canal ya cerrado " + live.replaced : "") +
+        (live.fresh ? " | sesion nueva por rechazo " + live.fresh : "")
       );
     var secs = function (v) {
       return "number" == typeof v ? (v > 0 ? "+" : "") + v + "s" : "?";
@@ -12142,6 +12143,26 @@
     panel.classList && panel.classList.add("is-asking");
     rt(options[startAt]);
   }
+  /* El canal que se vio si todos los abiertos arrancaron y no quedó ninguna
+     falla anotada; vacío ante cualquier rastro. */
+  function liveCleanChannel(events, now) {
+    var seen = "",
+      waiting = null;
+    for (var n = 0; n < (events || []).length; n++) {
+      var ev = events[n] || {};
+      if (now - (ev.at || 0) >= MISSING_MS) continue;
+      if (ev.err || ("zap" !== ev.ev && "play" !== ev.ev && "vista" !== ev.ev)) return "";
+      if ("zap" === ev.ev) {
+        /* Pasar rápido por un canal no es que no haya abierto. */
+        if (waiting && ev.at - waiting.at > 8e3) return "";
+        waiting = ev;
+      } else if ("play" === ev.ev) {
+        seen = ev.ch || "";
+        waiting = null;
+      }
+    }
+    return waiting ? "" : seen;
+  }
   /* Clasifica el reporte. Ante la duda es "check": nunca debe tapar una falla
      de la app con la excusa de un canal caído o una conexión lenta. */
   function reportVerdict(reason, stats, events) {
@@ -12152,9 +12173,17 @@
       portal = 0,
       other = !1,
       loaded = !1,
+      live = (stats && stats.live) || {},
+      auth = (stats && stats.auth) || [],
+      refusal = auth[auth.length - 1],
       n;
+    if (reason === REPORT_OTHER + ": " + REPORT_OTHER_REASONS[REPORT_OTHER_REASONS.length - 1])
+      return { kind: "vague", label: "SIN EXPLICACION" };
     for (n = 0; n < reasons.length; n++)
       if (reasons[n] !== REPORT_REASONS[0] && reasons[n] !== REPORT_REASONS[1]) return check;
+    /* 403 en todo, también con una sesión nueva. */
+    if (live.refused >= 2 && live.fresh && refusal && 403 === refusal.code && now - refusal.at < MISSING_MS)
+      return { kind: "refused", label: "CONEXION RECHAZADA" };
     for (n = 0; n < missingChannels.length; n++)
       if (now - missingChannels[n].at < MISSING_MS) {
         down.push(missingChannels[n].ch);
@@ -12183,10 +12212,36 @@
         count++;
         total += seg[n].ms;
       }
-    return target > 0 && count >= 2 && total / count >= 800 * target
-      ? { kind: "slow", label: "DESCARGA LENTA" }
-      : check;
+    if (target > 0 && count >= 2 && total / count >= 800 * target)
+      return { kind: "slow", label: "DESCARGA LENTA" };
+    var clean = live.refused ? "" : liveCleanChannel(events, now);
+    return clean ? { kind: "clean", label: "SIN CORTES REGISTRADOS", channel: clean } : check;
   }
+  /* Título y explicación de los avisos que no dependen del canal. */
+  var REPORT_NOTICES = {
+    slow: [
+      "El video te está llegando lento",
+      "Cada parte del canal tarda casi lo mismo en bajar que en verse, por eso se corta.",
+      "Prueba con cable de red, acerca el router o elige el mismo canal en una calidad menor."
+    ],
+    refused: [
+      "El servidor de video rechaza tu conexión",
+      "XuperTV ya probó con una sesión nueva y sigue igual en todos los canales.",
+      "Si usas VPN o un DNS especial, desactívalo y reinicia el router.",
+      "Si no mejora, prueba compartiendo internet desde el celular."
+    ],
+    clean: [
+      "No se registró ningún corte",
+      "En los últimos minutos los canales abrieron y se vieron sin detenerse.",
+      "Si vuelve a pasar, envía el reporte en ese momento, sin cambiar de canal."
+    ],
+    vague: [
+      "Falta saber qué pasó",
+      "El reporte no dice cuál es el problema y así no se puede revisar.",
+      "Elige el motivo que más se parezca, o envíalo y cuenta en el grupo",
+      "qué pasó junto con el código del reporte."
+    ]
+  };
   /* Si la causa está fuera de la app lo explica antes de enviar. Siempre deja
      enviar igual. */
   function xReportCheck(panel, returnTo, send, stats, events) {
@@ -12194,11 +12249,9 @@
       box = e("div", "dg-reasons"),
       buttons = [],
       down = verdict.kind === "down",
-      title = "El video te está llegando lento",
-      lines = [
-        "Cada parte del canal tarda casi lo mismo en bajar que en verse, por eso se corta.",
-        "Prueba con cable de red, acerca el router o elige el mismo canal en una calidad menor.",
-      ],
+      notice = REPORT_NOTICES[verdict.kind] || [],
+      title = notice[0],
+      lines = notice.slice(1),
       twin = null,
       twinAt = -1,
       last,
@@ -12218,6 +12271,9 @@
       for (n = 0; twin && n < F.length && twinAt < 0; n++)
         if (F[n].channelCode === twin.channelCode && (F[n].streamUrl || "") === (twin.streamUrl || "")) twinAt = n;
     }
+    /* El registro guarda el nombre recortado a 40 letras. */
+    for (n = 0; "clean" === verdict.kind && n < F.length && twinAt < 0; n++)
+      if (String(F[n].name || "").slice(0, 40) === verdict.channel) twinAt = n;
     var close = function () {
       xCloseReportReason(panel);
       rt(returnTo);
@@ -12242,14 +12298,21 @@
     for (n = 0; n < lines.length; n++)
       box.appendChild(i(e("div", "dg-reasons-text", lines[n]), 52, 130 + n * 56, 1380, 50));
     twinAt >= 0 &&
-      add("Ver " + twin.name, function () {
+      add(twin ? "Ver " + twin.name : "Volver al canal", function () {
         close();
         openReportChannel(twinAt);
       });
-    add(down ? "Elegir otro canal" : "Entendido", function () {
-      close();
-      down && openLiveList();
-    });
+    if ("vague" === verdict.kind)
+      add("Elegir otro motivo", function () {
+        xAskReportReason(panel, returnTo, function () {
+          xReportCheck(panel, returnTo, send, stats, events);
+        });
+      });
+    else if (down || twinAt < 0)
+      add(down ? "Elegir otro canal" : "Entendido", function () {
+        close();
+        down && openLiveList();
+      });
     add("Enviar igual", function () {
       close();
       send();
