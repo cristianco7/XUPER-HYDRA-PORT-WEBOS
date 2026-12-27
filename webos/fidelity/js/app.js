@@ -17369,6 +17369,15 @@
       (Dr(), jr(""), Gn());
     }
   }
+  /* portal100008: el portal ya no tiene ese título, reintentar no sirve. */
+  function resolveErrorText(item, error) {
+    if (/portal100008/.test(error || ""))
+      return x(item)
+        ? "Este capítulo ya no está disponible en el servidor. Prueba con otro."
+        : "Esta película ya no está disponible en el servidor. Prueba con otra.";
+    return "No se pudo resolver el título" + (error ? ": " + error : "");
+  }
+  /* Fin: texto del error. */
   function Qr(e, t) {
     var a = yr;
     function i() {
@@ -17519,9 +17528,7 @@
         if (resErr || !n || !1 === n.returnValue)
           return (
             logVod("sin señal", Ka(svcError || "")),
-            (X.streamError =
-              "No se pudo resolver el título" +
-              (svcError ? ": " + svcError : "")),
+            (X.streamError = resolveErrorText(e, svcError)),
             jr(X.streamError),
             t("")
           );
@@ -18148,7 +18155,15 @@
       /* Si la reproducción en vivo tiene buffer saludable (más de 1.5s por
          delante) y readyState >= 3, el canal está fluyendo normalmente y
          NO se debe interrumpir ni recargar. */
-      if ("live" === X.playerMode && end > cur + 1.5 && xe.readyState >= 3) {
+      /* Salvo que la imagen lleve quieta todo ese rato: algunos televisores se
+         quedan clavados con vídeo cargado y no vuelven solos (RPT-28FB). Se
+         recarga el canal, sin tocar la posición. */
+      if (
+        "live" === X.playerMode &&
+        end > cur + 1.5 &&
+        xe.readyState >= 3 &&
+        (mark || liveFreezeSecs < 15)
+      ) {
         watchLiveStall(delay);
         return;
       }

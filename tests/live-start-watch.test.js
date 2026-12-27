@@ -43,7 +43,7 @@ function player(version) {
     X: { playerMode: 'live', screen: 'player', channel: 0, streamError: '' }, F: [{ name: 'A' }],
     xe: video(), logs: [], reloads: 0, status: '', stored: {}, failed: 0,
     liveChannelFailed: function () { box.failed++; }, noteChannelUp: function () {},
-    liveStallTimer: null, liveWatchSample: 0, liveUserPaused: false, liveStallRetries: 0,
+    liveStallTimer: null, liveWatchSample: 0, liveUserPaused: false, liveStallRetries: 0, liveFreezeSecs: 0,
     navigator: { userAgent: version < 3 ? 'Web0S Safari/537' : 'Web0S Chrome/79.0' },
     xWebosVersion: function () { return version; }
   };
@@ -274,5 +274,34 @@ test('a portal channel, a rejected one or an ESPN signal keep the full wait', fu
     box.start();
     box.tick(35000);
     assert.equal(box.failed, 0, item.join(' '));
+  });
+});
+
+function loaded(box, ahead) {
+  box.xe.readyState = 4;
+  box.xe.currentTime = 585.9;
+  box.xe.buffered = { length: 1, end: function () { return box.xe.currentTime + ahead; } };
+  box.to = function () { box.reloads++; };
+}
+test('a picture that stays still with video loaded is reloaded, without moving the position', function () {
+  var box = player(11);
+  loaded(box, 30);
+  box.watchLiveStall(20000);
+  box.liveFreezeSecs = 19;
+  box.tick(20000);
+  assert.equal(box.reloads, 1);
+  assert.equal(box.xe.currentTime, 585.9, 'never seeks');
+  assert.ok(box.logs.indexOf('reload') >= 0, 'the report shows it');
+});
+test('a channel with video loaded is left alone if it moves, starts, or was paused', function () {
+  ['moves', 'short stop', 'starts', 'paused'].forEach(function (why) {
+    var box = player(11);
+    loaded(box, 30);
+    box.liveFreezeSecs = why === 'short stop' ? 5 : why === 'moves' ? 0 : 19;
+    if (why === 'paused') { box.xe.paused = true; box.liveUserPaused = true; }
+    box.watchLiveStall(20000, why === 'starts' ? 1 : 0);
+    if (why === 'moves') box.xe.currentTime += 19;
+    box.tick(20000);
+    assert.equal(box.reloads, 0, why);
   });
 });
