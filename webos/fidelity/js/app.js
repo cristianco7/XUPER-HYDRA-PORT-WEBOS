@@ -13,6 +13,12 @@
       );
       if (xClientErrors.length > 25) xClientErrors.shift();
     } catch (e) {}
+    /* Punto único de captura: la auditoría solo cuenta lo que llega aquí. */
+    try {
+      window.XuperAudit &&
+        "function" == typeof window.XuperAudit.error &&
+        window.XuperAudit.error(tag);
+    } catch (e) {}
   }
   try {
     window.addEventListener("error", function (ev) {
@@ -745,6 +751,7 @@
     } catch (e) { }
   }
   function P(e, t, a, i) {
+    var auditStart = Date.now();
     var n = p.serviceId || "com.webosflux.xuptertv.fidelity.service",
       r = !1,
       o = i || parseInt(p.timeoutMs, 10) || 2e4,
@@ -759,6 +766,7 @@
         w = !0;
         return void Ph(e, t, l, o);
       }
+      if (window.XuperAudit) window.XuperAudit.service(e, err, data, Date.now() - auditStart);
       ((r = !0),
         s && (clearTimeout(s), (s = null)),
         a(
@@ -1266,6 +1274,12 @@
         group: "Sistema",
       },
       {
+        id: "audit",
+        label: "Auditoría",
+        desc: "Eventos y compatibilidad",
+        group: "Sistema",
+      },
+      {
         id: "feedback",
         label: "Ayuda y Feedback",
         desc: "Comunidad y soporte",
@@ -1293,6 +1307,8 @@
         '<svg viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="18" rx="2"/><path d="M10 28h12M16 24v4"/><path d="M8 10h16v10H8z"/></svg>',
       playback:
         '<svg viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="20" rx="3"/><path d="M13 11l8 5-8 5z"/></svg>',
+      audit:
+        '<svg viewBox="0 0 32 32"><path d="M3 17h6l4-12 6 22 4-10h6"/></svg>',
       netdiag:
         '<svg viewBox="0 0 32 32"><path d="M3 13a19 19 0 0 1 26 0"/><path d="M8 18a12 12 0 0 1 16 0"/><path d="M13 23a6 6 0 0 1 6 0"/><circle cx="16" cy="27.5" r="1.2"/></svg>',
       feedback:
@@ -6070,6 +6086,36 @@
       },
     });
   }
+  /* Aviso de soporte (auditoría): "Aceptar y enviar" / "Ahora no". Solo se abre
+     fuera del reproductor y si no hay otro modal; devuelve true si se mostró. */
+  function openSupportDialog(msg, onAccept) {
+    var el = t("dialog-soporte");
+    if (!el || !window.DialogManager) return false;
+    if (window.DialogManager.isOpen()) return false;
+    var sendBtn = el.querySelector("#sp-btn-send"),
+      closeBtn = el.querySelector("#sp-btn-close"),
+      textEl = el.querySelector("#sp-text"),
+      accept = function () {
+        window.DialogManager.close("supportDialog");
+        try { onAccept && onAccept(); } catch (e) { }
+      },
+      dismiss = function () {
+        window.DialogManager.close("supportDialog");
+      };
+    if (!sendBtn || !closeBtn) return false;
+    textEl && (textEl.textContent = msg);
+    sendBtn._activate = accept;
+    sendBtn.onclick = accept;
+    closeBtn._activate = dismiss;
+    closeBtn.onclick = dismiss;
+    return window.DialogManager.open("supportDialog", el, {
+      returnFocus: X.focus,
+      initialFocus: sendBtn,
+      fallbackFocus: function () {
+        return X.focus || firstFocusable();
+      },
+    });
+  }
   function maybeShowTelegramNotice() {
     if (telegramIsSeen()) return;
     if ("home" !== X.screen) return;
@@ -10354,6 +10400,7 @@
           t
         );
       })()),
+      (ze.audit = window.XuperAudit ? window.XuperAudit.panel(Fa("Auditoría de compatibilidad"), e, i) : Fa("Auditoría no disponible")),
       (ze.netdiag = (function () {
         var t = Fa("Diagnóstico de red");
         (t.appendChild(
@@ -10995,6 +11042,15 @@
                     for (var ei = 0; ei < xClientErrors.length; ei++)
                       t.push("  " + Ka(xClientErrors[ei]));
                   }
+                  /* Resumen de la auditoría: el único envío manual a soporte es
+                     este botón, así que el reporte lo incluye. */
+                  try {
+                    var auditDigest =
+                      window.XuperAudit &&
+                      "function" == typeof window.XuperAudit.digest &&
+                      window.XuperAudit.digest();
+                    auditDigest && t.push("", String(auditDigest));
+                  } catch (ex) {}
                   return (
                     t.push(""),
                     t.push(
@@ -11400,6 +11456,10 @@
     e = Number(e) || 0;
     var n = (j[e] && j[e].id) || "profile",
       r = t("screen-settings");
+    if (n === "audit" && ze.audit.refreshAudit) {
+      ze.audit.refreshAudit();
+      P("ping", {}, function () { ze.audit.updateAudit(); }, 12000);
+    }
     if (
       (r && r.classList.toggle("is-history-view", "history" === n),
         "profile" === n && ze.profile && be)
@@ -18663,6 +18723,7 @@
       window.webOS &&
         "function" == typeof window.webOS.deviceInfo &&
         window.webOS.deviceInfo(function (e) {
+          if (window.XuperAudit) window.XuperAudit.device(e);
           /* No guardar `version` aqui: es el firmware y pisaba la version ya
              corregida por motor y modelo. Se recalcula con todo lo conocido. */
           if (e) {
@@ -18916,6 +18977,46 @@
       scheduleAlerts();
     }
   }
+  /* Auditoría: SOLO LEE variables del reproductor (no modifica nada de él).
+     - reason/retryAt: cambios automáticos de modo (Normal ⇄ Fluido).
+     - error: la app mostró un error de reproducción (X.streamError).
+     - codec: códec informado por resolve para el título actual.
+     - screen/dialog: para mostrar el modal solo fuera del reproductor. */
+  if (window.XuperAudit) window.XuperAudit.init(APP_VERSION, function () {
+    var visible = X.screen === "player";
+    var mode = !visible ? "app" : X.playerMode === "live" ? "live" :
+      X.streamMode === "smooth" || X.streamMode === "relay" ? "fluido" : "normal";
+    return {
+      visible: visible, mode: mode, exit: xSmoothExit,
+      container: mode === "fluido" && xLastResolve && xLastResolve.relay ?
+        (xLastResolve.container === "ts" ? "ts" : xLastResolve.container === "mp4" ? "mp4" : "-") : "-",
+      frames: visible ? xDecodedFrames() : -1, dropped: visible ? xDroppedFrames() : -1,
+      screen: X.screen,
+      dialog: !!(window.DialogManager && window.DialogManager.isOpen()),
+      reason: xSmoothReason || "",
+      error: !!X.streamError,
+      retryAt: xLastResolve && xLastResolve.retry ? xLastResolve.at || 0 : 0,
+      codec: X.playerItem ? String(X.playerItem.streamCodec || "").slice(0, 24) : ""
+    };
+  }, {
+    /* Envío a soporte por el método Luna sendReport (Worker → Telegram). */
+    send: function (text, cb) {
+      try {
+        P("sendReport", { report: text }, function (err, res) {
+          cb(!err && !!res && !!res.ok);
+        }, 2e4);
+      } catch (e) { cb(false); }
+    },
+    toast: function (msg) { try { Yt(msg); } catch (e) { } },
+    ask: openSupportDialog,
+    /* Mensajes de error que la app ya capturó (xNoteError), saneados con Ka:
+       la auditoría no guarda una segunda copia. */
+    errors: function () {
+      var out = [];
+      for (var i = 0; i < xClientErrors.length; i++) out.push(Ka(xClientErrors[i]));
+      return out;
+    }
+  });
   (window.addEventListener("beforeunload", lo),
     window.addEventListener("unload", lo),
     window.addEventListener("pagehide", function () {
