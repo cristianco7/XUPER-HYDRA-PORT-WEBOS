@@ -1,9 +1,9 @@
 {
-  "version": "3.1.184",
+  "version": "3.1.185",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.184/com.webosflux.xuptertv.fidelity_3.1.184_all.ipk",
-  "sha256": "a2d967329ffe575b55072db803cde65b3ea3bc028bdcc6fb23f2035d93a0edb2",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.185/com.webosflux.xuptertv.fidelity_3.1.185_all.ipk",
+  "sha256": "b03db1bfe914471c4dd317355f2354689a358b28c9e1bc0ade37a595a0df4e0d",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -44,9 +44,10 @@
     "3.1.181": "2bc6fc5fb95a92f74e296eca70bb376246f325ba820547543ae785abe04123fb",
     "3.1.182": "0fd14c68ef0cc8892c06bdd98f33062aeff6391fcdd56b8bff13295950a1dd90",
     "3.1.183": "87b668f84f01141cd2d46ebbfd142add9b3224a64fbfe725e68452d5990889b0",
-    "3.1.184": "089a13965877cc937b970bcb21c7bf347f33c1242ac80dfaa90c7e85fb498ee8"
+    "3.1.184": "089a13965877cc937b970bcb21c7bf347f33c1242ac80dfaa90c7e85fb498ee8",
+    "3.1.185": "1dbd2327c48aa2f133b1bc1bb5f683f64c7f37f32567e2fe3e063bf52ca0900c"
   },
-  "changelog": "v3.1.184: El historial guarda hasta 100 títulos y ya se puede recorrer completo. Un canal que queda congelado con video cargado ahora se recupera solo. Más canales públicos funcionan y los que fallan quedan marcados al final de la lista, con otra señal cuando existe, también en canales del portal que el servidor ya no tiene. Nuevo: temporizador para dormir (tecla verde), clave de 4 números para +18 y opción de abrir la app en el último canal.",
-  "releaseDate": "2026-12-26",
-  "releasedAt": "2026-12-26T00:00:00Z"
+  "changelog": "v3.1.185: Antes de enviar un reporte, la app avisa si el canal está caído en su servidor o si el video llega lento, y ofrece otra señal u otro canal.",
+  "releaseDate": "2026-12-27",
+  "releasedAt": "2026-12-27T00:00:00Z"
 }

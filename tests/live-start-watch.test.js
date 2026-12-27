@@ -42,7 +42,7 @@ function player(version) {
   var box = {
     X: { playerMode: 'live', screen: 'player', channel: 0, streamError: '' }, F: [{ name: 'A' }],
     xe: video(), logs: [], reloads: 0, status: '', stored: {}, failed: 0,
-    liveChannelFailed: function () { box.failed++; }, noteChannelUp: function () {},
+    liveChannelFailed: function () { box.failed++; }, noteChannelUp: function () {}, noteChannelMissing: function () { box.missing = (box.missing || 0) + 1; },
     liveStallTimer: null, liveWatchSample: 0, liveUserPaused: false, liveStallRetries: 0, liveFreezeSecs: 0,
     navigator: { userAgent: version < 3 ? 'Web0S Safari/537' : 'Web0S Chrome/79.0' },
     xWebosVersion: function () { return version; }

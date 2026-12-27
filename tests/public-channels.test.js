@@ -120,7 +120,7 @@ test('only a missing answer from the server marks a portal channel', function ()
   assert.equal(box.portalGone.a, undefined, 'a slow channel or a portal error is not a missing one');
   box.liveChannelFailed({ name: 'B', channelCode: 'b' }, true);
   assert.equal(box.portalGone.b, 1);
-  assert.match(app, /no está disponible ahora[^\n]+\n\s+liveChannelFailed\(F\[X\.channel\], !0\)/);
+  assert.match(app, /no está disponible ahora[^\n]+\n[^\n]+\n\s+liveChannelFailed\(F\[X\.channel\], !0\)/);
 });
 test('changing the signal of a portal channel goes to that channel and keeps the list', function () {
   var F = [{ name: 'CHV HD', channelCode: 'a' }, { name: 'CHV FHD', channelCode: 'b' }], opened = [];

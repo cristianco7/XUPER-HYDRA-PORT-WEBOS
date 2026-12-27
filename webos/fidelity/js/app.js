@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.184";
+  var APP_VERSION = "3.1.185";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -1612,6 +1612,22 @@
     return portalByName[key] || null;
   }
   /* Fin: salud de los canales públicos. */
+  /* Canales que su servidor no entrega, confirmado con su respuesta. Sirve
+     para avisar antes de mandar un reporte que nadie puede resolver. */
+  var missingChannels = [],
+    MISSING_MS = 9e5;
+  function forgetChannelMissing(ch) {
+    missingChannels = missingChannels.filter(function (item) {
+      return item.ch !== ch;
+    });
+  }
+  function noteChannelMissing(ch) {
+    if (!ch) return;
+    forgetChannelMissing(ch);
+    missingChannels.push({ ch: ch, at: Date.now() });
+    missingChannels.length > 20 && missingChannels.shift();
+  }
+  /* Fin: canales caídos. */
   var twinOffered = {},
     liveFrozenTotal = 0;
   function closeTwinDialog() {
@@ -10764,7 +10780,8 @@
                     a = e.screen || {},
                     i = e.layers || {},
                     n = e.hosts || [];
-                  (t.push("REPORTE DE SOPORTE XUPERTV"),
+                  (Xa.verdict && t.push("RESULTADO: " + Ka(Xa.verdict)),
+                    t.push("REPORTE DE SOPORTE XUPERTV"),
                     t.push("Versión: " + (e.version || "desconocida")),
                     serviceIsOlder(e.version) &&
                     t.push("SERVICIO DESACTUALIZADO: la app es " + APP_VERSION + "; desenchufar la TV 30 segundos"),
@@ -11014,7 +11031,21 @@
             })(o, l);
           }),
           (btnSend._activate = function () {
-            xAskReportReason(t, btnSend, btnSend._send);
+            Xa.verdict = "";
+            xAskReportReason(t, btnSend, function () {
+              o.className = "dg-summary";
+              o.textContent = "Revisando qué pasó…";
+              P(
+                "liveLog",
+                { events: [] },
+                function (err, data) {
+                  if ("settings" !== X.screen) return;
+                  o.textContent = "";
+                  xReportCheck(t, btnSend, btnSend._send, data && data.proxyStats, (data && data.events) || []);
+                },
+                8e3
+              );
+            });
           }),
           (btnSend._send = function () {
             (o.className = "dg-summary"),
@@ -12111,6 +12142,132 @@
     panel.classList && panel.classList.add("is-asking");
     rt(options[startAt]);
   }
+  /* Clasifica el reporte. Ante la duda es "check": nunca debe tapar una falla
+     de la app con la excusa de un canal caído o una conexión lenta. */
+  function reportVerdict(reason, stats, events) {
+    var check = { kind: "check", label: "REVISAR" },
+      now = Date.now(),
+      reasons = String(reason || "").split("; "),
+      down = [],
+      portal = 0,
+      other = !1,
+      loaded = !1,
+      n;
+    for (n = 0; n < reasons.length; n++)
+      if (reasons[n] !== REPORT_REASONS[0] && reasons[n] !== REPORT_REASONS[1]) return check;
+    for (n = 0; n < missingChannels.length; n++)
+      if (now - missingChannels[n].at < MISSING_MS) {
+        down.push(missingChannels[n].ch);
+        missingChannels[n].ch.streamUrl || portal++;
+      }
+    var names = down.map(function (ch) {
+      return ch.name;
+    });
+    for (n = 0; n < (events || []).length; n++) {
+      var ev = events[n] || {};
+      if ("congelado" !== ev.ev || !(ev.frz >= 5) || now - (ev.at || 0) >= MISSING_MS) continue;
+      if (names.indexOf(ev.ch) < 0) other = !0;
+      if (ev.ahead > 3) loaded = !0;
+    }
+    /* Varios canales del portal a la vez puede ser la sesión o la app. */
+    if (down.length && portal < 3 && !other)
+      return { kind: "down", channels: down, label: "CANAL CAIDO: " + names.slice(-3).join(", ") };
+    if (down.length || loaded) return check;
+    var seg = (stats && stats.seg) || [],
+      hls = (stats && stats.hls) || [],
+      target = (hls.length && Number(hls[hls.length - 1].tgt)) || 0,
+      count = 0,
+      total = 0;
+    for (n = 0; n < seg.length; n++)
+      if ("ts" === seg[n].k && !seg[n].err && seg[n].len > 2e5 && now - seg[n].at < MISSING_MS) {
+        count++;
+        total += seg[n].ms;
+      }
+    return target > 0 && count >= 2 && total / count >= 800 * target
+      ? { kind: "slow", label: "DESCARGA LENTA" }
+      : check;
+  }
+  /* Si la causa está fuera de la app lo explica antes de enviar. Siempre deja
+     enviar igual. */
+  function xReportCheck(panel, returnTo, send, stats, events) {
+    var verdict = reportVerdict(Xa.reason, stats, events),
+      box = e("div", "dg-reasons"),
+      buttons = [],
+      down = verdict.kind === "down",
+      title = "El video te está llegando lento",
+      lines = [
+        "Cada parte del canal tarda casi lo mismo en bajar que en verse, por eso se corta.",
+        "Prueba con cable de red, acerca el router o elige el mismo canal en una calidad menor.",
+      ],
+      twin = null,
+      twinAt = -1,
+      last,
+      n;
+    Xa.verdict = verdict.label;
+    if ("check" === verdict.kind) return send();
+    if (down) {
+      last = verdict.channels[verdict.channels.length - 1];
+      title = verdict.channels.length > 1 ? "Estos canales están caídos en su servidor" : last.name + " está caído en su servidor";
+      lines = [
+        "No es un problema de tu televisor ni de XuperTV: no hace falta reportarlo.",
+        "Suele volver solo. Mientras tanto puedes ver otro canal.",
+      ];
+      verdict.channels.length > 1 &&
+        lines.unshift(verdict.channels.slice(-3).map(function (ch) { return ch.name; }).join(", "));
+      twin = liveTwin(last);
+      for (n = 0; twin && n < F.length && twinAt < 0; n++)
+        if (F[n].channelCode === twin.channelCode && (F[n].streamUrl || "") === (twin.streamUrl || "")) twinAt = n;
+    }
+    var close = function () {
+      xCloseReportReason(panel);
+      rt(returnTo);
+    };
+    var add = function (text, act) {
+      var at = buttons.length,
+        button = e("div", "dg-reason dg-reason-send is-ready focusable", text);
+      i(button, 52, 400 + at * 100, 680, 80);
+      button._cancel = close;
+      button._activate = act;
+      button._onMove = function (dir) {
+        var next = buttons["down" === dir ? at + 1 : "up" === dir ? at - 1 : at];
+        next && rt(next);
+        return !0;
+      };
+      buttons.push(button);
+      box.appendChild(button);
+    };
+    xCloseReportReason(panel);
+    i(box, 0, 134, 1478, 860);
+    box.appendChild(i(e("div", "dg-reasons-title", title), 52, 40, 1380, 60));
+    for (n = 0; n < lines.length; n++)
+      box.appendChild(i(e("div", "dg-reasons-text", lines[n]), 52, 130 + n * 56, 1380, 50));
+    twinAt >= 0 &&
+      add("Ver " + twin.name, function () {
+        close();
+        openReportChannel(twinAt);
+      });
+    add(down ? "Elegir otro canal" : "Entendido", function () {
+      close();
+      down && openLiveList();
+    });
+    add("Enviar igual", function () {
+      close();
+      send();
+    });
+    panel.appendChild(box);
+    panel.classList && panel.classList.add("is-asking");
+    rt(buttons[0]);
+  }
+  function openReportChannel(at) {
+    X.channel = at;
+    Yr("live");
+  }
+  function openLiveList() {
+    lt("home");
+    bt(0, !1);
+    var target = (Ue && Ue[0]) || ot(t("screen-home"));
+    target && rt(target);
+  }
   /* Los eventos más recientes son los que explican la falla. Los cambios
      rápidos de canal se resumen en uno para que no los desplacen. */
   function xReportEvents(list, max) {
@@ -12275,6 +12432,7 @@
               (t.textContent = "Analizar de nuevo"),
               t.parentNode &&
               -1 !== t.parentNode.className.indexOf("is-active") &&
+              -1 === t.parentNode.className.indexOf("is-asking") &&
               rt(t),
               !e && a)
           )
@@ -16867,7 +17025,7 @@
               (ptP.firstFrameMs = Date.now() - ptP.playT0);
           } catch (e) { }
           (clearLiveStallWatch(),
-            "live" === X.playerMode && (logLive("play"), rememberLiveTs(), noteLivePlaying(), noteChannelUp(F[X.channel]), ao()),
+            "live" === X.playerMode && (logLive("play"), rememberLiveTs(), noteLivePlaying(), noteChannelUp(F[X.channel]), forgetChannelMissing(F[X.channel]), ao()),
             "live" === X.playerMode &&
             (resetLiveLatencyGuard(),
               (liveStallLastTime = Number(xe.currentTime) || 0)),
@@ -18098,6 +18256,7 @@
         liveNoStart = !0;
         Dr();
         jr("Este canal no está disponible ahora. Pulsa arriba o abajo para cambiar de canal.");
+        status > 0 && noteChannelMissing(F[X.channel]);
         liveChannelFailed(F[X.channel], !0);
       },
       ask = function () {
