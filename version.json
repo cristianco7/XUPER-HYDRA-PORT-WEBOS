@@ -3,7 +3,7 @@
   "name": "XuperTV",
   "minWebos": "1.0.0",
   "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.186/com.webosflux.xuptertv.fidelity_3.1.186_all.ipk",
-  "sha256": "ae02dd6c64a5aae5402b2b3d96c87b180964ec92b3cfc5d1c0a838bda7cd9734",
+  "sha256": "5b135b3ee94483e4f562f74c3da685c0e7e8f1cde6a75e82942d75a1a996b715",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -46,9 +46,9 @@
     "3.1.183": "87b668f84f01141cd2d46ebbfd142add9b3224a64fbfe725e68452d5990889b0",
     "3.1.184": "089a13965877cc937b970bcb21c7bf347f33c1242ac80dfaa90c7e85fb498ee8",
     "3.1.185": "1dbd2327c48aa2f133b1bc1bb5f683f64c7f37f32567e2fe3e063bf52ca0900c",
-    "3.1.186": "ea6797d024865f4d852fe43d6f9325c9012001c6e2b19d7230115e518e26ca46"
+    "3.1.186": "23876ffb032a2d966cc18e2e888b100cea0054b687344b7c5b65bc719cca4757"
   },
-  "changelog": "v3.1.186: Si el servidor de video rechaza la conexión en todos los canales, la app prueba con una sesión nueva. Antes de enviar un reporte también avisa cuando la conexión está rechazada, cuando no se registró ningún corte o cuando falta explicar el problema.",
-  "releaseDate": "2026-12-27",
-  "releasedAt": "2026-12-27T00:00:00Z"
+  "changelog": "v3.1.186: Al actualizar, XuperTV avisa que se va a cerrar y vuelve a abrirse sola; si algo falla, muestra el motivo. En Mi lista ya puedes quitar títulos del historial o borrarlo completo. Si el servidor de video rechaza la conexión en todos los canales, la app prueba con una sesión nueva. Antes de enviar un reporte también avisa si no se registró ningún corte.",
+  "releaseDate": "2026-12-28",
+  "releasedAt": "2026-12-28T00:00:00Z"
 }
