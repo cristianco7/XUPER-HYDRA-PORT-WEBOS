@@ -1,0 +1,2 @@
+# These scripts run on phones and TVs, where a CR breaks every line.
+docs/instalar/*.sh text eol=lf

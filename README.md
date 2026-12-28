@@ -221,6 +221,7 @@ Detalles que resuelve solo, porque son la causa habitual de que falle:
 
 - Guía visual paso a paso (se abre sin internet, incluye **modo presentación**
   para grabar): [`docs/instalar/index.html`](docs/instalar/index.html)
+- Instalar desde un iPhone, sin ordenador: [guía e instalador](https://cristianco7.github.io/XUPER-HYDRA-PORT-WEBOS/instalar/iphone.html)
 - Guion del vídeo tutorial: [`docs/instalar/guion-video.md`](docs/instalar/guion-video.md)
 
 ### Instalación manual (ares-cli)
