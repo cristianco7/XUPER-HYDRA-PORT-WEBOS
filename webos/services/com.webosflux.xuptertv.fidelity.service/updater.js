@@ -418,6 +418,43 @@ var downloadFile = function (e, t, n, r, a, expectedSha256) {
       console.error("[updater] error relanzando app:", e);
     }
   };
+/* webOS cierra la app y este servicio en medio de la instalación, así que
+   relaunchApp() no llega a ejecutarse. Un proceso aparte sobrevive y abre la
+   app cuando la versión anterior ya no está. Mira el package.json del servicio
+   porque es la única carpeta de la app visible desde su entorno aislado. */
+function reopenScript(current, file, launcher, tries, wait) {
+  if (!/^\d+(\.\d+)+$/.test(String(current || ""))) return "";
+  return (
+    "i=0; while [ $i -lt " + tries + " ]; do " +
+    "if ! grep -qE '\"version\" *: *\"" + current.replace(/\./g, "\\.") + "\"' \"" +
+    file + "\" 2>/dev/null; then n=0; while [ $n -lt 5 ]; do sleep " + wait + "; " +
+    launcher + " -n 1 -f luna://com.webos.applicationManager/launch '" +
+    JSON.stringify({ id: APP_ID }) +
+    "' 2>&1 | grep -q '\"returnValue\": *true' && exit 0; n=$((n+1)); done; exit 0; fi; " +
+    "sleep 1; i=$((i+1)); done; exit 0"
+  );
+}
+function reopenAfterInstall() {
+  try {
+    var script = reopenScript(
+      require("./package.json").version,
+      path.join(__dirname, "package.json"),
+      fs.existsSync("/usr/bin/luna-send-pub")
+        ? "/usr/bin/luna-send-pub"
+        : "luna-send-pub",
+      200,
+      8
+    );
+    if (!script) return;
+    var helper = spawn("/bin/sh", ["-c", script], {
+      cwd: "/tmp",
+      detached: !0,
+      stdio: "ignore",
+    });
+    helper.on("error", function () {});
+    helper.unref && helper.unref();
+  } catch (e) {}
+}
 function applyUpdate(e, t, n, r, a) {
   var targetVer = r || expectedVersionFromUrl(e),
     savePath = targetVer
@@ -444,6 +481,7 @@ function applyUpdate(e, t, n, r, a) {
           return n(new Error("Error en la descarga: " + (err && err.message)));
         }
         (t("installing", 100, "Instalando actualización en el televisor..."),
+          reopenAfterInstall(),
           installViaLunaSend(
             downloadedPath,
             function (e) {
@@ -487,6 +525,7 @@ module.exports = {
   checkUpdate: checkUpdate,
   applyUpdate: applyUpdate,
   removeOldInstallers: removeOldInstallers,
+  reopenScript: reopenScript,
   compareSemVer: compareSemVer,
   downloadFile: downloadFile,
   sha256Matches: sha256Matches,

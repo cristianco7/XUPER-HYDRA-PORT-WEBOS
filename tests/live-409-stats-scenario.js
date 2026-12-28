@@ -29,7 +29,7 @@ server.listen(0, "127.0.0.1", () => {
         assert.equal(res.statusCode, 409);
         assert.match(body, /session busy/, "the player response must stay intact");
         assert.deepEqual(stats.live, {
-          kind: "semilla", renewOk: 1, renewFail: 0, sameSession: 1, sameToken: 1,
+          kind: "semilla", renewOk: 1, renewFail: 0, sameSession: 1, sameToken: 1, refused: 0, fresh: 0,
         });
         assert.deepEqual(stats.auth.map((r) => r.step), ["primera", "refirmada", "renovada", "renovada"]);
         const last = stats.auth[3];

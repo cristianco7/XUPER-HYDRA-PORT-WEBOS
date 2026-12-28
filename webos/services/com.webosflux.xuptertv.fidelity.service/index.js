@@ -628,7 +628,8 @@ function startHttpApi() {
             info: signCtx.info || null,
           };
         };
-        var refreshLive = function (cb) {
+        var refreshLive = function (cb, newSession) {
+          newSession && magis.renewLiveIdentity();
           magis.resolveLive(
             targetCode,
             function (err, fresh) {

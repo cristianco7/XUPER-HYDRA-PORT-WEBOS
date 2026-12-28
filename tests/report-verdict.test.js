@@ -66,10 +66,45 @@ test('segments that take as long to arrive as to watch mean a slow download', fu
   assert.equal(box.reportVerdict(FREEZE, { seg: [seg(5000)], hls: [{ tgt: 5 }] }, []).kind, 'check', 'one is not enough');
   assert.equal(box.reportVerdict(FREEZE, { seg: slow.seg, hls: [{ tgt: 5 }] }, [{ ev: 'congelado', ch: 'A', frz: 600, ahead: 30, at: NOW - 6e4 }]).kind, 'check', 'frozen with video loaded is ours');
 });
-function notice(box, reason, stats) {
+var refused = { live: { refused: 3, fresh: 1 }, auth: [{ code: 403, at: NOW - 6e4 }] };
+function ev(name, ch, ago, more) { var o = { ev: name, ch: ch, at: NOW - ago * 1e3 }; for (var k in more) o[k] = more[k]; return o; }
+var fine = [ev('zap', 'DAZN 1 HD', 191), ev('play', 'DAZN 1 HD', 191)];
+test('a viewer the video server refuses, even with a new session, is told so', function () {
+  var box = setup();
+  assert.equal(box.reportVerdict(BLACK, refused, []).label, 'CONEXION RECHAZADA');
+  assert.equal(box.reportVerdict(BLACK, { live: { refused: 3, fresh: 0 }, auth: refused.auth }, []).kind, 'check', 'the new session was not tried');
+  assert.equal(box.reportVerdict(BLACK, { live: { refused: 0, fresh: 1 }, auth: refused.auth }, []).kind, 'check', 'it plays again');
+  assert.equal(box.reportVerdict(BLACK, { live: refused.live, auth: [{ code: 403, at: NOW - 16 * 6e4 }] }, []).kind, 'check', 'old');
+  assert.equal(box.reportVerdict('La app va lenta o se cierra', refused, []).kind, 'check');
+});
+test('channels that all opened and never stopped are reported as without cuts', function () {
+  var box = setup(), v = box.reportVerdict(FREEZE + '; ' + BLACK, null, fine);
+  assert.equal(v.label, 'SIN CORTES REGISTRADOS');
+  assert.equal(v.channel, 'DAZN 1 HD');
+  assert.equal(box.reportVerdict(FREEZE, slow, fine).kind, 'slow');
+});
+test('any trace of a failure, or no channel opened, is still for review', function () {
+  var box = setup();
+  [ev('congelado', 'A', 60, { frz: 3 }), ev('stall2', 'A', 60), ev('recover3', 'A', 60), ev('gone404', 'A', 60), ev('play', 'A', 60, { err: 3 }), ev('vista-stall', 'A', 60), ev('ts', 'A', 60)].forEach(function (bad) {
+    assert.equal(box.reportVerdict(FREEZE, null, fine.concat([bad])).kind, 'check', bad.ev);
+  });
+  assert.equal(box.reportVerdict(FREEZE, null, []).kind, 'check');
+  assert.equal(box.reportVerdict(FREEZE, null, [ev('play', 'A', 1000)]).kind, 'check', 'too old');
+  assert.equal(box.reportVerdict(BLACK, null, fine.concat([ev('zap', 'ESPN', 60)])).kind, 'check', 'the last channel never opened');
+  assert.equal(box.reportVerdict(BLACK, null, [ev('zap', 'ESPN', 90)].concat([ev('zap', 'A', 60), ev('play', 'A', 58)])).kind, 'check', 'left after 30 s without opening');
+  assert.equal(box.reportVerdict(FREEZE, null, [ev('zap', 'ESPN', 62), ev('zap', 'A', 60), ev('play', 'A', 58)]).kind, 'clean', 'just passing by');
+  assert.equal(box.reportVerdict(FREEZE, { live: { refused: 1 } }, fine).kind, 'check');
+});
+test('"something else" on its own asks for an explanation', function () {
+  var box = setup();
+  assert.equal(box.reportVerdict('Otro problema: Es otra cosa', null, []).label, 'SIN EXPLICACION');
+  assert.equal(box.reportVerdict('Otro problema: Es otra cosa; ' + BLACK, null, []).kind, 'check');
+  assert.equal(box.reportVerdict('Otro problema: No me deja iniciar sesión', null, []).kind, 'check');
+});
+function notice(box, reason, stats, events) {
   var ui = { panel: element('div'), back: element('div'), sent: 0 };
   box.Xa.reason = reason;
-  box.xReportCheck(ui.panel, ui.back, function () { ui.sent++; }, stats, []);
+  box.xReportCheck(ui.panel, ui.back, function () { ui.sent++; }, stats, events || []);
   ui.buttons = function () { return ui.panel.children[0].children.filter(function (c) { return /focusable/.test(c.className); }); };
   return ui;
 }
@@ -91,6 +126,22 @@ test('the notice offers the other signal, the list, and sending last', function 
   var back = notice(box, BLACK); back.buttons()[0]._cancel();
   assert.equal(back.panel.children.length, 0);
   assert.equal(box.focus, back.back);
+});
+function labels(ui) { return ui.buttons().map(function (b) { return b.textContent; }); }
+test('each new notice explains itself and always lets the viewer send', function () {
+  var box = setup({ F: [chv, { name: 'DAZN 1 HD', channelCode: 'd' }] }), ui = notice(box, FREEZE, null, fine);
+  assert.deepEqual(labels(ui), ['Volver al canal', 'Enviar igual']);
+  ui.buttons()[0]._activate();
+  assert.deepEqual(box.opened, [1]);
+  assert.deepEqual(labels(notice(setup(), FREEZE, null, fine)), ['Entendido', 'Enviar igual']);
+  ui = notice(box, BLACK, refused);
+  assert.deepEqual(labels(ui), ['Entendido', 'Enviar igual']);
+  assert.match(ui.panel.children[0].children.map(function (c) { return c.textContent; }).join(' '), /VPN/);
+  ui = notice(box, 'Otro problema: Es otra cosa');
+  assert.deepEqual(labels(ui), ['Elegir otro motivo', 'Enviar igual']);
+  ui.buttons()[0]._activate();
+  assert.match(ui.panel.children[0].children[0].textContent, /Qué te pasó/);
+  assert.equal(ui.sent, 0);
 });
 test('a report for review is sent straight away', function () {
   var ui = notice(setup(), 'Otro problema');

@@ -280,6 +280,13 @@ Los controles de navegación de canales en vivo, el sistema de favoritos y el ca
      video sin hacer seek y no pasa al siguiente episodio.
    - Mostrar el contenido +18 pide la clave de 4 números; ocultarlo no la pide.
 
+7. **Rechazo total del servidor de video (403) — autorizado 2026-12-27 con "modificar TV en vivo":**
+   - Medido en el CDN: firma mala = 409, credencial mala = 401. Un 403 que sigue tras
+     renovar rechaza al espectador (la credencial va atada a su IP).
+   - Tras 2 listas rechazadas con 403 ya renovadas, `proxy.js` pide **una** sesión nueva
+     (`renewLiveIdentity`), como máximo cada 10 minutos. Un 409 nunca cambia la sesión y la
+     sesión propia del usuario no se toca.
+
 ### Contrato obligatorio del Carrusel de Películas y Series (Estilo Netflix):
 1. **Rieles horizontales de catálogo (`.catalog-rail`):**
    - Las filas de categorías populares, películas, series y crimen deben renderizarse en contenedores horizontales con scroll oculto (`.catalog-rail`), cargando todas las tarjetas correspondientes sin recortes arbitrarios.

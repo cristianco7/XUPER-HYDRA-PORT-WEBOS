@@ -65,8 +65,35 @@ var http = require("http"),
     /* Ultimos rechazos 403/409/451 en vivo y resultado de las renovaciones.
        Sin URLs, credenciales ni huellas. */
     auth: [],
-    live: { kind: "", renewOk: 0, renewFail: 0, sameSession: 0, sameToken: 0 },
+    live: {
+      kind: "",
+      renewOk: 0,
+      renewFail: 0,
+      sameSession: 0,
+      sameToken: 0,
+      /* Listas rechazadas con 403 despues de renovar, sin un acierto en medio,
+         y veces que por eso se pidio una sesion nueva. */
+      refused: 0,
+      fresh: 0,
+    },
   };
+/* Una firma mala da 409 y una credencial mala da 401. Un 403 que sigue tras
+   renovar rechaza al espectador (la credencial va atada a su IP): se prueba con
+   una sesion nueva, una vez cada diez minutos. */
+var REFUSED_LIMIT = 2,
+  FRESH_SESSION_MS = 6e5,
+  freshSessionAt = 0;
+function wantsFreshSession() {
+  if (
+    stats.live.refused < REFUSED_LIMIT ||
+    (freshSessionAt && Date.now() - freshSessionAt < FRESH_SESSION_MS)
+  )
+    return !1;
+  freshSessionAt = Date.now();
+  stats.live.refused = 0;
+  stats.live.fresh++;
+  return !0;
+}
 
 function destroyConnection(e) {
   if (e) {
@@ -255,7 +282,7 @@ function refreshLiveToken(r, n, cb) {
   try {
     sign.refresh(function (err, fresh) {
       done(err, fresh);
-    });
+    }, wantsFreshSession());
   } catch (e) {
     done(e);
   }
@@ -1509,6 +1536,10 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               o.socket.setNoDelay(!0);
             } catch (e) {}
           usedSign && noteSignResult(usedSign, sentAt + usedSkew, o.statusCode);
+          if (usedSign && r.isLive && /\.m3u8/i.test(r.url || "")) {
+            if (o.statusCode < 400) stats.live.refused = 0;
+            else if (403 === o.statusCode && refreshTried) stats.live.refused++;
+          }
           noteClock(o.headers, reqHost);
           (stats.reqs++,
             (stats.lastStatus = o.statusCode || 0),

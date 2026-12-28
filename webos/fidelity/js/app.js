@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.185";
+  var APP_VERSION = "3.1.186";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -5842,6 +5842,16 @@
           }, 300));
       }, 3200)));
   }
+  /* webOS cierra el servicio mientras instala y ese corte también llega como
+     error: solo es un fallo si lo informa el propio actualizador. */
+  function updateFailureText(raw, installing) {
+    var text = String(raw || "Error durante la instalación");
+    if (installing && !/^Error en /i.test(text))
+      return "La TV está terminando de instalar. Si XuperTV no se abre sola en un minuto, ábrela tú y revisa la versión.";
+    if (/denied|permission|not permitted|method.*not|no existe/i.test(text))
+      text = "El instalador de la TV está desactualizado. Desenchufa la TV 30 segundos, vuelve a abrir XuperTV y busca la actualización de nuevo.";
+    return "Error: " + text;
+  }
   function Zt(i) {
     ((Ft = i || {}), (Ut = !0));
     var n = t("dialog-update");
@@ -5886,8 +5896,9 @@
               r && (r.textContent = "Iniciando descarga...");
               o &&
                 (o.textContent =
-                  "Por favor no apagues la TV ni salgas de la aplicación.");
-              var l = p.serviceId || "com.webosflux.xuptertv.fidelity.service";
+                  "Al terminar, XuperTV se cerrará y volverá a abrirse sola. No apagues la TV. Si no vuelve en un minuto, ábrela tú.");
+              var installing = !1,
+                l = p.serviceId || "com.webosflux.xuptertv.fidelity.service";
               if (I() && window.PalmServiceBridge)
                 try {
                   return void window.webOS.service.request("luna://" + l, {
@@ -5906,7 +5917,12 @@
                           n &&
                           (n.style.width =
                             Math.min(100, Math.max(0, e.percent)) + "%"),
-                          e.message && r && (r.textContent = e.message),
+                          "installing" === e.state && (installing = !0),
+                          e.message &&
+                          r &&
+                          (r.textContent = installing
+                            ? "Instalando en la TV…"
+                            : e.message),
                           "success" === e.state &&
                           (r &&
                             (r.textContent =
@@ -5920,21 +5936,9 @@
                     },
                     onFailure: function (t) {
                       zt = !1;
-                      var i =
-                        (t && t.errorText) || "Error durante la instalación",
-                        n = i;
-                      if (
-                        (/denied|permission|not permitted|method.*not|no existe/i.test(
-                          String(i)
-                        ) &&
-                          (n =
-                            "El instalador de la TV está desactualizado. Desenchufa la TV 30 segundos, vuelve a abrir XuperTV y busca la actualización de nuevo."),
-                          r && (r.textContent = "Error: " + n),
-                          o &&
-                          (o.textContent =
-                            "Comprueba tu red o intenta más tarde."),
-                          s)
-                      ) {
+                      r && (r.textContent = updateFailureText(t && t.errorText, installing));
+                      o && (o.textContent = installing ? "" : "Comprueba tu red o intenta más tarde.");
+                      if (s) {
                         a(s);
                         var l = e(
                           "button",
@@ -11569,7 +11573,80 @@
     t.appendChild(l);
     return t;
   }
+  /* Vuelve a dibujar "Continuar viendo" en el Inicio, o sube lo que sigue si
+     ya no queda nada que mostrar. */
+  function dropHistoryRail() {
+    var card = document.querySelector(".history-rail-card"),
+      rail = card && card.parentNode,
+      page = rail && rail.parentNode,
+      title = rail && rail.previousSibling;
+    if (!page || !title) return;
+    var top = parseInt(title.style.top, 10) || 0,
+      count = page.children.length,
+      end = renderHistoryRail(page, Q.history, top);
+    if (end > top)
+      for (var fresh = [].slice.call(page.children, count), f = 0; f < fresh.length; f++)
+        page.insertBefore(fresh[f], title);
+    page.removeChild(title);
+    page.removeChild(rail);
+    if (end > top) return;
+    for (var s = 0; s < page.children.length; s++) {
+      var y = parseInt(page.children[s].style.top, 10);
+      y > top && (page.children[s].style.top = y - 449 + "px");
+    }
+  }
+  /* Sin id borra todo el historial. Los favoritos no se tocan. */
+  function removeHistory(id) {
+    var all = void 0 === id;
+    Q.history = all
+      ? []
+      : (Q.history || []).filter(function (h) {
+          return String(h.id) !== String(id);
+        });
+    ln && (all || String(ln.id) === String(id)) && (ln = null);
+    K($, Q);
+    dropHistoryRail();
+  }
+  var historyEdit = !1,
+    historyKeep = !1;
+  function showHistory(edit, pick) {
+    historyEdit = edit;
+    historyKeep = !0;
+    Ua("history", !1);
+    var panel = ze.history,
+      target = pick(panel) || panel.querySelector(".history-tab");
+    target && rt(target);
+  }
+  function historyActions() {
+    var box = e("div", "history-actions"),
+      edit = e("div", "history-tab history-act focusable", historyEdit ? "Listo" : "Quitar títulos"),
+      wipe = e("div", "history-tab history-act focusable", "Borrar todo"),
+      armed = null;
+    edit._activate = function () {
+      showHistory(!historyEdit, function (panel) {
+        return panel.querySelector(historyEdit ? ".history-card" : ".history-act");
+      });
+    };
+    wipe._activate = function () {
+      if (armed) {
+        clearTimeout(armed);
+        removeHistory();
+        Yt("Historial borrado");
+        return showHistory(!1, function () { });
+      }
+      wipe.textContent = "¿Borrar todo? Pulsa OK otra vez";
+      armed = setTimeout(function () {
+        armed = null;
+        wipe.textContent = "Borrar todo";
+      }, 6e3);
+    };
+    box.appendChild(edit);
+    box.appendChild(wipe);
+    return box;
+  }
   function ja() {
+    historyKeep || (historyEdit = !1);
+    historyKeep = !1;
     for (
       var t = e("div", "settings-panel history-panel"),
       a = e("div", "history-tabs"),
@@ -11609,10 +11686,12 @@
     }
     var s = e("div", "history-total", "Total ");
     (s.appendChild(e("span", null, String(r.length))), t.appendChild(s));
-    var d = e("div", "history-grid scrollable");
+    "history" === We && r.length && t.appendChild(historyActions());
+    var editing = historyEdit && "history" === We;
+    var d = e("div", "history-grid scrollable" + (editing ? " is-editing" : ""));
     if (r.length)
       for (var c = 0; c < r.length; c++)
-        (function (t) {
+        (function (t, index) {
           var a = e("div", "history-card focusable"),
             i = document.createElement("img");
           ((i.className = "history-poster"),
@@ -11633,12 +11712,18 @@
             (t.episodeNumber ? "epis. " + t.episodeNumber : "un episodio") +
             (t.position ? " · " + ai(t.position) : "")
             : "Ya miró hasta " + ai(t.position || 0);
+          editing && (n = "OK para quitar");
           (a.appendChild(e("div", "history-progress", n)),
             a.appendChild(
               e("div", "history-card-title", t.title || "Contenido")
             ),
             (a._activate = function () {
-              cn(t);
+              if (!editing) return cn(t);
+              removeHistory(t.id);
+              showHistory(!!Q.history.length, function (panel) {
+                var cards = panel.querySelectorAll(".history-card");
+                return cards[Math.min(index, cards.length - 1)];
+              });
             }),
             /* La última fila es el final: abajo no salta al menú lateral. */
             (a._onMove = function (dir) {
@@ -11649,7 +11734,7 @@
               return !0;
             }),
             d.appendChild(a));
-        })(r[c]);
+        })(r[c], c);
     else
       d.appendChild(
         e("div", "history-grid-empty", "No hay títulos para mostrar todavía.")
@@ -11974,7 +12059,8 @@
         (live.sameSession || 0) +
         " | misma credencial CDN " +
         (live.sameToken || 0) +
-        (live.replaced ? " | rechazos de un canal ya cerrado " + live.replaced : "")
+        (live.replaced ? " | rechazos de un canal ya cerrado " + live.replaced : "") +
+        (live.fresh ? " | sesion nueva por rechazo " + live.fresh : "")
       );
     var secs = function (v) {
       return "number" == typeof v ? (v > 0 ? "+" : "") + v + "s" : "?";
@@ -12142,6 +12228,26 @@
     panel.classList && panel.classList.add("is-asking");
     rt(options[startAt]);
   }
+  /* El canal que se vio si todos los abiertos arrancaron y no quedó ninguna
+     falla anotada; vacío ante cualquier rastro. */
+  function liveCleanChannel(events, now) {
+    var seen = "",
+      waiting = null;
+    for (var n = 0; n < (events || []).length; n++) {
+      var ev = events[n] || {};
+      if (now - (ev.at || 0) >= MISSING_MS) continue;
+      if (ev.err || ("zap" !== ev.ev && "play" !== ev.ev && "vista" !== ev.ev)) return "";
+      if ("zap" === ev.ev) {
+        /* Pasar rápido por un canal no es que no haya abierto. */
+        if (waiting && ev.at - waiting.at > 8e3) return "";
+        waiting = ev;
+      } else if ("play" === ev.ev) {
+        seen = ev.ch || "";
+        waiting = null;
+      }
+    }
+    return waiting ? "" : seen;
+  }
   /* Clasifica el reporte. Ante la duda es "check": nunca debe tapar una falla
      de la app con la excusa de un canal caído o una conexión lenta. */
   function reportVerdict(reason, stats, events) {
@@ -12152,9 +12258,17 @@
       portal = 0,
       other = !1,
       loaded = !1,
+      live = (stats && stats.live) || {},
+      auth = (stats && stats.auth) || [],
+      refusal = auth[auth.length - 1],
       n;
+    if (reason === REPORT_OTHER + ": " + REPORT_OTHER_REASONS[REPORT_OTHER_REASONS.length - 1])
+      return { kind: "vague", label: "SIN EXPLICACION" };
     for (n = 0; n < reasons.length; n++)
       if (reasons[n] !== REPORT_REASONS[0] && reasons[n] !== REPORT_REASONS[1]) return check;
+    /* 403 en todo, también con una sesión nueva. */
+    if (live.refused >= 2 && live.fresh && refusal && 403 === refusal.code && now - refusal.at < MISSING_MS)
+      return { kind: "refused", label: "CONEXION RECHAZADA" };
     for (n = 0; n < missingChannels.length; n++)
       if (now - missingChannels[n].at < MISSING_MS) {
         down.push(missingChannels[n].ch);
@@ -12183,10 +12297,36 @@
         count++;
         total += seg[n].ms;
       }
-    return target > 0 && count >= 2 && total / count >= 800 * target
-      ? { kind: "slow", label: "DESCARGA LENTA" }
-      : check;
+    if (target > 0 && count >= 2 && total / count >= 800 * target)
+      return { kind: "slow", label: "DESCARGA LENTA" };
+    var clean = live.refused ? "" : liveCleanChannel(events, now);
+    return clean ? { kind: "clean", label: "SIN CORTES REGISTRADOS", channel: clean } : check;
   }
+  /* Título y explicación de los avisos que no dependen del canal. */
+  var REPORT_NOTICES = {
+    slow: [
+      "El video te está llegando lento",
+      "Cada parte del canal tarda casi lo mismo en bajar que en verse, por eso se corta.",
+      "Prueba con cable de red, acerca el router o elige el mismo canal en una calidad menor."
+    ],
+    refused: [
+      "El servidor de video rechaza tu conexión",
+      "XuperTV ya probó con una sesión nueva y sigue igual en todos los canales.",
+      "Si usas VPN o un DNS especial, desactívalo y reinicia el router.",
+      "Si no mejora, prueba compartiendo internet desde el celular."
+    ],
+    clean: [
+      "No se registró ningún corte",
+      "En los últimos minutos los canales abrieron y se vieron sin detenerse.",
+      "Si vuelve a pasar, envía el reporte en ese momento, sin cambiar de canal."
+    ],
+    vague: [
+      "Falta saber qué pasó",
+      "El reporte no dice cuál es el problema y así no se puede revisar.",
+      "Elige el motivo que más se parezca, o envíalo y cuenta en el grupo",
+      "qué pasó junto con el código del reporte."
+    ]
+  };
   /* Si la causa está fuera de la app lo explica antes de enviar. Siempre deja
      enviar igual. */
   function xReportCheck(panel, returnTo, send, stats, events) {
@@ -12194,11 +12334,9 @@
       box = e("div", "dg-reasons"),
       buttons = [],
       down = verdict.kind === "down",
-      title = "El video te está llegando lento",
-      lines = [
-        "Cada parte del canal tarda casi lo mismo en bajar que en verse, por eso se corta.",
-        "Prueba con cable de red, acerca el router o elige el mismo canal en una calidad menor.",
-      ],
+      notice = REPORT_NOTICES[verdict.kind] || [],
+      title = notice[0],
+      lines = notice.slice(1),
       twin = null,
       twinAt = -1,
       last,
@@ -12218,6 +12356,9 @@
       for (n = 0; twin && n < F.length && twinAt < 0; n++)
         if (F[n].channelCode === twin.channelCode && (F[n].streamUrl || "") === (twin.streamUrl || "")) twinAt = n;
     }
+    /* El registro guarda el nombre recortado a 40 letras. */
+    for (n = 0; "clean" === verdict.kind && n < F.length && twinAt < 0; n++)
+      if (String(F[n].name || "").slice(0, 40) === verdict.channel) twinAt = n;
     var close = function () {
       xCloseReportReason(panel);
       rt(returnTo);
@@ -12242,14 +12383,21 @@
     for (n = 0; n < lines.length; n++)
       box.appendChild(i(e("div", "dg-reasons-text", lines[n]), 52, 130 + n * 56, 1380, 50));
     twinAt >= 0 &&
-      add("Ver " + twin.name, function () {
+      add(twin ? "Ver " + twin.name : "Volver al canal", function () {
         close();
         openReportChannel(twinAt);
       });
-    add(down ? "Elegir otro canal" : "Entendido", function () {
-      close();
-      down && openLiveList();
-    });
+    if ("vague" === verdict.kind)
+      add("Elegir otro motivo", function () {
+        xAskReportReason(panel, returnTo, function () {
+          xReportCheck(panel, returnTo, send, stats, events);
+        });
+      });
+    else if (down || twinAt < 0)
+      add(down ? "Elegir otro canal" : "Entendido", function () {
+        close();
+        down && openLiveList();
+      });
     add("Enviar igual", function () {
       close();
       send();
