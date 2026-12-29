@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.186";
+  var APP_VERSION = "3.1.188";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -2834,9 +2834,15 @@
       var id = screens[i].id;
       if (id === "screen-" + visible) continue;
       if ("player" === visible && "screen-detail" === id) continue;
-      var imgs = screens[i].querySelectorAll("img[data-poster-src][src]");
-      for (var j = 0; j < imgs.length; j++) imgs[j].removeAttribute("src");
+      var imgs = screens[i].querySelectorAll("img[data-poster-src]");
+      for (var j = 0; j < imgs.length; j++) evictPoster(imgs[j]);
     }
+  }
+  function evictPoster(img) {
+    img._posterRequest = null;
+    img._shrinking = "";
+    img._proxyPending = null;
+    img.removeAttribute("src");
   }
   function lt(e) {
     if ("player" !== e && (X.channelsOpen || (Se && Se.classList.contains("is-active")))) {
@@ -4253,9 +4259,9 @@
       // Desalojar texturas de imágenes de TODAS las pestañas VOD inactivas de forma segura
       for (var p = 1; p < He.length; p++) {
         if (!ROOMY && p !== a.page && He[p]) {
-          var oldImgs = He[p].querySelectorAll("img[src]");
+          var oldImgs = He[p].querySelectorAll("img[src], img[data-poster-src]");
           for (var oi = 0; oi < oldImgs.length; oi++) {
-            oldImgs[oi].removeAttribute("src");
+            evictPoster(oldImgs[oi]);
           }
         }
       }
@@ -4335,8 +4341,8 @@
         };
         var ahead = ROOMY ? aWin * 2 : 0;
         var evictImg = function (img) {
-          if (!ROOMY && img && img.hasAttribute("src")) {
-            img.removeAttribute("src");
+          if (!ROOMY && img && (img.hasAttribute("src") || img._shrinking || img._proxyPending)) {
+            evictPoster(img);
           }
         };
 
@@ -4360,7 +4366,7 @@
             var rRect = rail.getBoundingClientRect();
             // Desalojo activo de memoria si el riel está muy lejos fuera de la vista
             if (!ROOMY && (rRect.bottom < -500 || rRect.top > aWin + 800)) {
-              var farImgs = rail.querySelectorAll("img[src]");
+              var farImgs = rail.querySelectorAll("img[data-poster-src]");
               for (var fIdx = 0; fIdx < farImgs.length; fIdx++) {
                 evictImg(farImgs[fIdx]);
               }
@@ -4499,6 +4505,10 @@
   function xLoadPoster(img) {
     var url = xFreshPosterUrl(img.getAttribute("data-poster-src") || ""),
       width = img._maxWidth || xImgBig[url];
+    if (img._shrinking === url) return;
+    var request = img._posterRequest = {};
+    img._proxyPending = null;
+    img._shrinking = "";
     if (ROOMY || !width || img._noShrink || !/^https?:\/\//i.test(url)) {
       img.src = url;
       return;
@@ -4507,11 +4517,11 @@
       img.src = xImgSmall[url];
       return;
     }
-    if (img._shrinking === url) return;
     img._shrinking = url;
     P("imageProxy", { url: url, width: width }, function (err, res) {
-      if (img._shrinking !== url) return;
+      if (img._posterRequest !== request) return;
       img._shrinking = "";
+      if (document.body && !document.body.contains(img)) return;
       var ok = !err && res && !1 !== res.returnValue && res.url;
       if (ok) xImgSmall[url] = res.url;
       img.src = ok ? res.url : url;
@@ -4530,9 +4540,11 @@
       return !0;
     }
     if (img._proxyPending) return !0;
-    img._proxyPending = !0;
+    var request = img._proxyPending = {};
     P("imageProxy", { url: original }, function (err, res) {
-      img._proxyPending = !1;
+      if (img._proxyPending !== request) return;
+      img._proxyPending = null;
+      if (document.body && !document.body.contains(img)) return;
       if (!err && res && !1 !== res.returnValue && res.url) {
         var keys = Object.keys(xImgProxyCache);
         if (keys.length > 300) delete xImgProxyCache[keys[0]];
@@ -5980,7 +5992,7 @@
         var u = e("button", "du-btn du-btn-secondary focusable", "Más tarde");
         ((u.id = "du-btn-later"),
           (u._activate = function () {
-            ((Bt = !0), ea());
+            ((Bt = !0), rememberUpdateLater(Ft && Ft.latestVersion), ea());
           }),
           d.appendChild(c),
           d.appendChild(u));
@@ -6609,12 +6621,20 @@
       });
     });
   }
+  var UPDATE_LATER_KEY = "xuper_update_later_v1";
+  function updateLaterVersion() {
+    return String(J(UPDATE_LATER_KEY, "") || "");
+  }
+  function rememberUpdateLater(version) {
+    if (version) K(UPDATE_LATER_KEY, String(version));
+  }
   function oa(e, t) {
     var a = APP_VERSION;
     function i(i) {
+      var later = updateLaterVersion();
       (t && t(null, i),
         i && i.updateAvailable
-          ? (e && Bt) || Zt(i)
+          ? (e && (Bt || (later && later === String(i.latestVersion)))) || Zt(i)
           : e || Yt("Tienes la versión más reciente (v" + a + ")"));
     }
     P(
@@ -7106,6 +7126,9 @@
             clearInterval(rotateTimer);
             return;
           }
+          if (!firstCard.offsetWidth || document.hidden) return;
+          var bounds = firstCard.getBoundingClientRect();
+          if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
           currentDotIndex = (currentDotIndex + 1) % a.dots;
           // Actualizar dots visuales
           for (var d = 0; d < dotElements.length; d++) {
@@ -7120,7 +7143,9 @@
             var imgEl = firstCard.querySelector(".bento-img");
             var newSrc = nextItem.landscape || nextItem.poster || "";
             if (imgEl && newSrc) {
-              imgEl.src = newSrc;
+              imgEl.setAttribute("data-poster-src", newSrc);
+              imgEl._noShrink = imgEl._httpFallback = imgEl._usesPlaceholder = !1;
+              xLoadPoster(imgEl);
               imgEl.style.display = "";
             }
             var titleEl = firstCard.querySelector(".bento-title");
