@@ -969,8 +969,8 @@ function posterMemoryHarness() {
     node.poster = poster();
     node.querySelectorAll = (selector) => {
       // Static UI images have no data-poster-src and must never be selected.
-      assert.equal(selector, "img[data-poster-src][src]");
-      return "src" in node.poster.attributes ? [node.poster] : [];
+      assert.equal(selector, "img[data-poster-src]");
+      return [node.poster];
     };
     return node;
   });
