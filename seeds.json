@@ -497,55 +497,6 @@
    "userToken": "80bcc14d-ac1f-4925-8806-c461bdc534f2",
    "mintedAt": 1798567533,
    "exp": 1798625133
-  },
-  {
-   "sn": "a809934118dbb815af26399caccac10f",
-   "userId": "1059423460",
-   "userToken": "b356c473-1913-4fc0-8cdc-1f91145c075e",
-   "mintedAt": 1798554037,
-   "exp": 1798611637
-  },
-  {
-   "sn": "ee1973d2e799d29c18996a7f8d8b8a18",
-   "userId": "1059422450",
-   "userToken": "0e078374-3f8d-41e6-9289-07fae5fe859c",
-   "mintedAt": 1798553989,
-   "exp": 1798611589
-  },
-  {
-   "sn": "7c9b35239b4f168f856c5195383ca37b",
-   "userId": "1059421362",
-   "userToken": "efbb62b6-58e8-4e97-8521-e43299336c41",
-   "mintedAt": 1798553928,
-   "exp": 1798611528
-  },
-  {
-   "sn": "f9da000f42036964cff7056bd7c32964",
-   "userId": "1059420096",
-   "userToken": "94ee0798-ceeb-4957-9c7f-3f369eb1619a",
-   "mintedAt": 1798553859,
-   "exp": 1798611459
-  },
-  {
-   "sn": "eecfe55e656c06abd26824168a56f45c",
-   "userId": "1059417996",
-   "userToken": "818bd7e0-ee38-4508-a9ad-f1bdfb3051fb",
-   "mintedAt": 1798553743,
-   "exp": 1798611343
-  },
-  {
-   "sn": "b98291b72639e4d218be300e2fdd4bcc",
-   "userId": "1059417430",
-   "userToken": "5b3ef0e2-7f2a-46ad-9502-9c82e68548c5",
-   "mintedAt": 1798553715,
-   "exp": 1798611315
-  },
-  {
-   "sn": "fb3992eff4ae945d98c2f0d7a48b508d",
-   "userId": "1059416688",
-   "userToken": "d796af31-c0b5-4952-b3b7-81aacb470bcc",
-   "mintedAt": 1798553680,
-   "exp": 1798611280
   }
  ]
 }
