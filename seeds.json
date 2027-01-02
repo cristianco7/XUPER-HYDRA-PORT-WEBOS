@@ -2,13 +2,6 @@
  "at": 1798858917342,
  "seeds": [
   {
-   "sn": "99a5ffe6a4a603b6401649b33724f5f6",
-   "userId": "1066903836",
-   "userToken": "90b445a2-144d-40a0-8af6-5cce31af931d",
-   "mintedAt": 1798858916,
-   "exp": 1798902116
-  },
-  {
    "sn": "450300ebc6416f2650f44609f1389755",
    "userId": "1066903778",
    "userToken": "e31e35c2-a41d-4fad-bd3b-da3a16ace65a",
@@ -84,13 +77,6 @@
    "userToken": "c4e33bfc-18d8-4bd2-bc97-c8db6884cd45",
    "mintedAt": 1798858897,
    "exp": 1798902097
-  },
-  {
-   "sn": "300411bb71bacaefada2e5d7a7f3330a",
-   "userId": "1066902968",
-   "userToken": "1380971b-ac74-40fb-99f0-04b737b7a0d1",
-   "mintedAt": 1798858895,
-   "exp": 1798902095
   },
   {
    "sn": "a0219dc0bd0cc5036de4bf6c5e4ac530",
